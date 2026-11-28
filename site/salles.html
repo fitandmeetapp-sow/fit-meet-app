@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fit&amp;Meet pour les salles de sport</title>
+<meta name="description" content="Fidélisez vos adhérents et créez une vraie communauté avec Fit&amp;Meet. Sans travail en plus pour vos équipes.">
+<meta name="theme-color" content="#030D19">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="in top"><a class="brand" href="./"><img src="../icons/logo.jpg" alt="">Fit&amp;Meet</a>
+<nav class="navl"><a class="hide" href="./">Pour les adhérents</a><a class="btn btn-rose" href="#contact" style="min-height:42px;padding:0 18px">Devenir partenaire</a></nav></header>
+
+<div class="hero"><div class="in grid">
+<div><p class="kicker">Pour les salles de sport</p>
+<h1>Vos adhérents<br><span>restent ensemble</span></h1>
+<p class="lead">Fit&amp;Meet transforme votre salle en communauté : vos adhérents s'y rencontrent, s'y motivent et y reviennent. Une expérience client nouvelle génération, sans travail en plus pour vos équipes.</p>
+<p style="margin-top:24px"><a class="btn btn-rose" href="#contact">Devenir salle partenaire</a></p></div>
+<img class="biglogo" src="../icons/logo.jpg" alt="Logo Fit&amp;Meet">
+</div></div>
+
+<section><div class="in">
+<p class="kicker">Ce que vous y gagnez</p><h2>Une raison de plus de venir à la salle</h2>
+<div class="cards">
+<div class="card"><b>Fidélisation</b><p>Un adhérent qui a trouvé un partenaire d'entraînement, ou l'amour, revient plus souvent et résilie moins.</p></div>
+<div class="card"><b>Communauté engagée</b><p>Fil de la salle, défis du mois, événements : vos adhérents se parlent, s'encouragent et participent.</p></div>
+<div class="card"><b>Attraction de nouveaux adhérents</b><p>Fit&amp;Meet est réservée aux adhérents des salles partenaires : c'est un argument pour s'inscrire chez vous.</p></div>
+<div class="card"><b>Image moderne</b><p>Un service innovant qui vous distingue des autres salles de votre ville.</p></div>
+<div class="card"><b>Aucun travail en plus</b><p>Nous gérons l'application, la modération et le support. Vous publiez vos défis et événements si vous le souhaitez.</p></div>
+<div class="card"><b>Une communauté sûre</b><p>Membres vérifiés, 18 ans et plus, signalement et blocage en un geste, modération humaine. Vous ne voyez jamais les messages privés de vos adhérents.</p></div>
+</div></div></section>
+
+<section><div class="in">
+<p class="kicker">Comment ça marche</p><h2>Partenaire en 3 étapes</h2>
+<div class="steps">
+<div class="step"><b>On en parle</b><p>Remplissez le formulaire. Nous vous appelons pour vous présenter Fit&amp;Meet.</p></div>
+<div class="step"><b>Votre salle est ajoutée</b><p>Elle apparaît dans l'application. Vos adhérents prouvent leur adhésion en quelques secondes.</p></div>
+<div class="step"><b>Vous animez</b><p>Affiche à l'accueil, défis du mois, événements : vos adhérents rejoignent la communauté.</p></div>
+</div>
+<p style="color:#C9D6E4;margin-top:22px">Des challenges récompensent les salles où la communauté est la plus active.</p>
+</div></section>
+
+<section id="contact" class="band"><div class="in" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:32px;align-items:start">
+<div><p class="kicker">Devenir partenaire</p><h2>Parlons de votre salle</h2>
+<p class="lead">Laissez vos coordonnées. Sofiane, fondateur de Fit&amp;Meet et coach sportif, vous recontacte rapidement.</p></div>
+<form id="gym" class="formbox" novalidate>
+<div class="row2"><div class="field"><label for="g-salle">Nom de la salle</label><input class="input" id="g-salle" name="salle" required></div>
+<div class="field"><label for="g-ville">Ville</label><input class="input" id="g-ville" name="ville" required></div></div>
+<div class="row2"><div class="field"><label for="g-nom">Votre nom et fonction</label><input class="input" id="g-nom" name="nom" autocomplete="name" required></div>
+<div class="field"><label for="g-adh">Nombre d'adhérents</label><input class="input" id="g-adh" name="adherents" inputmode="numeric" placeholder="Environ"></div></div>
+<div class="row2"><div class="field"><label for="g-email">E-mail</label><input class="input" id="g-email" name="email" type="email" autocomplete="email" required></div>
+<div class="field"><label for="g-tel">Téléphone</label><input class="input" id="g-tel" name="tel" type="tel" autocomplete="tel"></div></div>
+<div class="field"><label for="g-msg">Votre message</label><textarea class="input" id="g-msg" name="message" maxlength="2000" placeholder="Vos questions, vos disponibilités..."></textarea></div>
+<label class="check"><input type="checkbox" id="g-consent"><span>J'accepte que Fit&amp;Meet utilise ces informations pour me recontacter. Voir la <a href="../confidentialite.html">politique de confidentialité</a>.</span></label>
+<button class="btn btn-rose" type="submit">Être recontacté</button>
+<p class="msg" role="status"></p>
+</form></div></section>
+
+<footer><div class="in"><span>Fit&amp;Meet · When fitness meets romance</span><span><a href="./">Adhérents</a> · <a href="../cgu.html">CGU</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../mentions-legales.html">Mentions légales</a></span></div></footer>
+<script src="../lib/firebase-app-compat.js"></script>
+<script src="../lib/firebase-firestore-compat.js"></script>
+<script src="fb.js"></script>
+<script>
+fmForm("gym", "salles_contacts", function (f, val) {
+  var d = {salle: val(f, "salle"), ville: val(f, "ville"), nom: val(f, "nom"), adherents: val(f, "adherents"), email: val(f, "email").toLowerCase(), tel: val(f, "tel"), message: val(f, "message")};
+  if (d.salle.length < 2) return {error: "Indiquez le nom de la salle."};
+  if (d.ville.length < 2) return {error: "Indiquez la ville."};
+  if (d.nom.length < 2) return {error: "Indiquez votre nom."};
+  if (!fmEmailOk(d.email)) return {error: "Cet e-mail n'est pas valide."};
+  if (!document.getElementById("g-consent").checked) return {error: "Cochez la case pour être recontacté."};
+  return {data: d};
+}, "Merci ! Nous vous recontactons très vite.");
+</script>
+</body>
+</html>

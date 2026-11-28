@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fit&amp;Meet · When fitness meets romance</title>
+<meta name="description" content="La communauté des adhérents vérifiés de votre salle de sport. Trouvez l'amour ou votre partenaire d'entraînement. Préinscrivez-vous.">
+<meta name="theme-color" content="#030D19">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="in top"><a class="brand" href="./"><img src="../icons/logo.jpg" alt="">Fit&amp;Meet</a>
+<nav class="navl"><a class="hide" href="#concept">Le concept</a><a href="salles.html">Vous êtes une salle ?</a><a class="btn btn-rose" href="#preinscription" style="min-height:42px;padding:0 18px">Je me préinscris</a></nav></header>
+
+<div class="hero"><div class="in grid">
+<div><p class="kicker">Bientôt dans votre salle</p>
+<h1>La rencontre<br><span>commence à la salle</span></h1>
+<p class="lead">Fit&amp;Meet est la communauté fermée des adhérents vérifiés de votre salle de sport. Trouvez l'amour, ou le partenaire d'entraînement qui vous fera progresser.</p>
+<p style="display:flex;flex-wrap:wrap;gap:12px;margin-top:24px"><a class="btn btn-rose" href="#preinscription">Je me préinscris</a><a class="btn btn-ghost" href="salles.html">Vous êtes une salle ?</a></p></div>
+<img class="biglogo" src="../icons/logo.jpg" alt="Logo Fit&amp;Meet : un cœur et un haltère, When fitness meets romance">
+</div></div>
+
+<section id="concept"><div class="in">
+<p class="kicker">Le concept</p><h2>Pas une appli de rencontre de plus</h2>
+<p class="lead">Ici, tout le monde est vraiment adhérent d'une salle partenaire. Vous savez qui vous rencontrez.</p>
+<div class="cards">
+<div class="card"><span class="dot" style="background:var(--ok)"></span><b>Membres vérifiés</b><p>Chaque membre prouve son adhésion à une salle partenaire. Pas de faux profils, pas d'inconnus.</p></div>
+<div class="card"><span class="dot" style="background:var(--rose)"></span><b>L'amour</b><p>Rencontrez des célibataires qui partagent votre passion du sport, dans votre salle ou dans les autres salles partenaires.</p></div>
+<div class="card"><span class="dot" style="background:var(--blue)"></span><b>Un partenaire d'entraînement</b><p>Trouvez quelqu'un avec les mêmes objectifs et les mêmes horaires pour ne plus jamais vous entraîner seul.</p></div>
+<div class="card"><span class="dot" style="background:linear-gradient(90deg,var(--rose),var(--blue))"></span><b>La vie de votre salle</b><p>Défis du mois, événements, fil de discussion : votre salle devient une vraie communauté.</p></div>
+</div></div></section>
+
+<section><div class="in">
+<p class="kicker">Comment ça marche</p><h2>Simple, sûr, sans abonnement</h2>
+<div class="steps">
+<div class="step"><b>Vérifiez votre adhésion</b><p>Une photo de votre contrat ou de votre carte. Elle est effacée juste après la vérification.</p></div>
+<div class="step"><b>Choisissez ce que vous cherchez</b><p>L'amour, un partenaire d'entraînement, ou les deux. Vous ne voyez que les profils compatibles.</p></div>
+<div class="step"><b>Likez, matchez</b><p>Quand vous vous plaisez tous les deux, c'est un match.</p></div>
+<div class="step"><b>Discutez</b><p>Messages, photos et vocaux. 3 crédits offerts à l'inscription, puis 1 crédit offert chaque mois.</p></div>
+</div></div></section>
+
+<section id="preinscription" class="band"><div class="in" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:32px;align-items:start">
+<div><p class="kicker">Préinscription</p><h2>Soyez parmi les premiers</h2>
+<p class="lead">Laissez votre e-mail : nous vous prévenons dès que Fit&amp;Meet arrive dans votre salle. Vos crédits offerts vous attendront.</p>
+<p style="color:#C9D6E4">Votre salle n'est pas encore partenaire ? Indiquez-la : nous la contacterons.</p></div>
+<form id="pre" class="formbox" novalidate>
+<div class="row2"><div class="field"><label for="p-prenom">Prénom</label><input class="input" id="p-prenom" name="prenom" autocomplete="given-name" required></div>
+<div class="field"><label for="p-ville">Ville</label><input class="input" id="p-ville" name="ville" autocomplete="address-level2"></div></div>
+<div class="field"><label for="p-email">E-mail</label><input class="input" id="p-email" name="email" type="email" autocomplete="email" required></div>
+<div class="field"><label for="p-salle">Ma salle de sport</label><input class="input" id="p-salle" name="salle" placeholder="Nom de la salle"></div>
+<div class="field"><span class="lb">Je cherche</span><div class="chips">
+<label><input type="radio" name="envie" value="amour"> L'amour</label><label><input type="radio" name="envie" value="sport"> Un partenaire d'entraînement</label><label><input type="radio" name="envie" value="both" checked> Les deux</label></div></div>
+<label class="check"><input type="checkbox" name="consent" id="p-consent"><span>J'ai 18 ans ou plus et j'accepte que Fit&amp;Meet m'écrive au sujet du lancement. Je peux me désinscrire à tout moment. Voir la <a href="../confidentialite.html">politique de confidentialité</a>.</span></label>
+<button class="btn btn-rose" type="submit">Je me préinscris</button>
+<p class="msg" role="status"></p>
+</form></div></section>
+
+<footer><div class="in"><span>Fit&amp;Meet · When fitness meets romance</span><span><a href="salles.html">Salles de sport</a> · <a href="../cgu.html">CGU</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../mentions-legales.html">Mentions légales</a></span></div></footer>
+<script src="../lib/firebase-app-compat.js"></script>
+<script src="../lib/firebase-firestore-compat.js"></script>
+<script src="fb.js"></script>
+<script>
+fmForm("pre", "preinscriptions", function (f, val) {
+  var d = {prenom: val(f, "prenom"), email: val(f, "email").toLowerCase(), ville: val(f, "ville"), salle: val(f, "salle"), envie: (f.querySelector("input[name=envie]:checked") || {}).value || "both"};
+  if (d.prenom.length < 2) return {error: "Indiquez votre prénom."};
+  if (!fmEmailOk(d.email)) return {error: "Cet e-mail n'est pas valide."};
+  if (!document.getElementById("p-consent").checked) return {error: "Cochez la case pour confirmer votre préinscription."};
+  return {data: d};
+}, "Merci ! Vous êtes préinscrit. Nous vous prévenons dès le lancement.");
+</script>
+</body>
+</html>
