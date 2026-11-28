@@ -912,7 +912,7 @@ function bindSwipe(){
 
 render();
 })();
-if("serviceWorker" in navigator){ window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); }); }
+if("serviceWorker" in navigator){ window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){ r.update(); }).catch(function(){}); }); var _rl=false; navigator.serviceWorker.addEventListener("controllerchange", function(){ if(_rl) return; _rl=true; location.reload(); }); }
 </script>
 
 </body>
