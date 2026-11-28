@@ -433,6 +433,7 @@ function unread(){ return S.matches.filter(function(id){ return S.opened.indexOf
 var FB_CONFIG = {apiKey:"AIzaSyC_5mBpLnaCza2d8WyrXTDFt7kZuVHgInE", authDomain:"fitandmeet-2da26.firebaseapp.com", projectId:"fitandmeet-2da26", storageBucket:"fitandmeet-2da26.firebasestorage.app", messagingSenderId:"823520457959", appId:"1:823520457959:web:5110b35464ec7db04fde42"};
 var C = {on:false, auth:null, db:null, user:null, users:[], inLikes:{}, matches:{}, msgs:{}, chatId:null, chatUnsub:null, subs:[], started:false, first:{likes:true,matches:true}, pushTimer:null};
 try{ if(window.firebase){ firebase.initializeApp(FB_CONFIG); C.auth=firebase.auth(); C.db=firebase.firestore(); try{ C.db.settings({experimentalAutoDetectLongPolling:true, merge:true}); }catch(e){} C.on=true; } }catch(e){ C.on=false; }
+window.__fm={C:C, S:function(){ return S; }, P:function(){ return PEOPLE; }};
 function pid(a,b){ return [a,b].sort().join("_"); }
 function isReal(id){ var p=person(id); return !!(p && p.real); }
 function me(){ return S.cloudUid; }
@@ -454,11 +455,11 @@ function rebuild(){ var real=C.users.map(function(p){ p.liked=!!C.inLikes[p.id];
 var rTimer=null; function soon(){ if(UI.recording||UI.dragging) { UI.pending=true; return; } clearTimeout(rTimer); rTimer=setTimeout(render, 120); }
 function startCloud(){
   if(!C.on||C.started||!me()) return; C.started=true; var uid=me();
-  C.subs.push(C.db.collection("users").limit(300).onSnapshot(function(s){ C.users=s.docs.filter(function(d){return d.id!==uid;}).map(toPerson); rebuild(); soon(); }, function(){}));
+  C.subs.push(C.db.collection("users").limit(300).onSnapshot(function(s){ C.users=s.docs.filter(function(d){return d.id!==uid;}).map(toPerson); rebuild(); soon(); }, function(e){ try{ console.error('fm-listen', e && e.code, e && e.message); }catch(x){} }));
   C.subs.push(C.db.collection("likes").where("to","==",uid).onSnapshot(function(s){
     var m={}; s.docs.forEach(function(d){ m[d.data().from]=true; });
     s.docChanges().forEach(function(ch){ if(ch.type==="added" && !C.first.likes){ var f=ch.doc.data().from; var p=person(f); pushN("like","Quelqu'un"+(p?" de "+gymOf(p.gym).city:"")+" vous a liké. Découvrez qui avec 1 crédit.", f); } });
-    C.first.likes=false; C.inLikes=m; rebuild(); save(); soon(); }, function(){}));
+    C.first.likes=false; C.inLikes=m; rebuild(); save(); soon(); }, function(e){ try{ console.error('fm-listen', e && e.code, e && e.message); }catch(x){} }));
   C.subs.push(C.db.collection("matches").where("users","array-contains",uid).onSnapshot(function(s){
     s.docs.forEach(function(d){ var x=d.data(); var other=(x.users||[]).filter(function(u){return u!==uid;})[0]; if(!other) return;
       var was=C.matches[other]; C.matches[other]={pid:d.id, opened:!!x.opened, openedBy:x.openedBy||"", blockedBy:x.blockedBy||"", last:x.last||null};
@@ -472,18 +473,19 @@ function startCloud(){
       }
       var L=x.last; if(L && L.from!==uid && L.ts>(S.seenMsg[other]||0)){ S.seenMsg[other]=L.ts; if(!C.first.matches && UI.chatWith!==other) pushN("msg",nm+" : "+L.t, other); }
     });
-    C.first.matches=false; save(); soon(); }, function(){}));
+    C.first.matches=false; save(); soon(); }, function(e){ try{ console.error('fm-listen', e && e.code, e && e.message); }catch(x){} }));
 }
 function stopCloud(){ C.subs.forEach(function(u){ try{u();}catch(e){} }); C.subs=[]; if(C.chatUnsub){ C.chatUnsub(); C.chatUnsub=null; C.chatId=null; } C.started=false; C.users=[]; C.inLikes={}; C.matches={}; C.msgs={}; C.first={likes:true,matches:true}; PEOPLE=FAKE.slice(); }
 function ensureChat(){
   var id=UI.chatWith;
   if(!C.on || !id || !isReal(id)){ if(C.chatUnsub){ C.chatUnsub(); C.chatUnsub=null; C.chatId=null; } return; }
-  if(C.chatId===id) return; if(C.chatUnsub) C.chatUnsub();
+  if(C.chatId===id) return; if(C.chatUnsub){ C.chatUnsub(); C.chatUnsub=null; }
+  if(!C.matches[id] || !C.matches[id].opened){ C.chatId=null; setTimeout(soon, 800); return; }
   C.chatId=id; var uid=me();
   C.chatUnsub=C.db.collection("matches").doc(pid(uid,id)).collection("messages").orderBy("ts").limitToLast(200).onSnapshot(function(s){
     C.msgs[id]=s.docs.map(function(d){ var x=d.data(); return {id:d.id, me:x.from===uid, type:x.type||"text", t:x.t||"", data:x.data||"", dur:x.dur||0, ts:x.ts||0}; });
     var l=C.msgs[id]; if(l.length) S.seenMsg[id]=Math.max(S.seenMsg[id]||0, l[l.length-1].ts);
-    soon(); }, function(e){ toast(fbErr(e)); });
+    soon(); }, function(e){ try{ console.error('fm-chat', e && e.code); }catch(x){} if(C.chatId===id){ C.chatId=null; C.chatUnsub=null; setTimeout(soon, 1500); } });
 }
 function sendCloud(id, msg){
   var uid=me(), p=pid(uid,id); msg.from=uid; msg.to=id; msg.ts=Date.now();
@@ -557,8 +559,8 @@ function topBar(backTo, pct){
 function vLogin(){
   return topBar("splash")+'<div class="scroll pad"><div class="form">'+
     '<p class="h1">Connexion</p>'+
-    '<div class="field"><label for="le">E-mail</label><input class="input" id="le" type="email" autocomplete="email" placeholder="vous@exemple.fr"></div>'+
-    '<div class="field"><label for="lp">Mot de passe</label><input class="input" id="lp" type="password" autocomplete="current-password"></div>'+
+    '<div class="field"><label for="le">E-mail</label><input class="input" id="le" type="email" autocomplete="email" placeholder="vous@exemple.fr" value="'+esc(UI.draft.le||"")+'"></div>'+
+    '<div class="field"><label for="lp">Mot de passe</label><input class="input" id="lp" type="password" autocomplete="current-password" value="'+esc(UI.draft.lp||"")+'"></div>'+
     '<div class="err" id="err">'+esc(UI.err)+'</div>'+
     '<button class="btn btn-rose" data-a="login">Me connecter</button>'+
     '<p class="muted small">Pas encore de compte ? <button class="link" data-a="go" data-v="signup">Créer mon compte</button></p>'+
@@ -571,7 +573,7 @@ function vSignup(){
     '<div class="field"><label for="fp">Prénom</label><input class="input" id="fp" autocomplete="given-name" value="'+esc(d.prenom)+'" placeholder="Votre prénom"></div>'+
     '<div class="field"><label for="fn">Nom</label><input class="input" id="fn" autocomplete="family-name" value="'+esc(d.nom)+'" placeholder="Votre nom de famille"><span class="muted small">'+I.lock.replace('<svg','<svg width="12" height="12" style="vertical-align:-1px"')+' Privé : seule votre salle le voit, pour vérifier votre adhésion. Les membres voient seulement votre prénom.</span></div>'+
     '<div class="field"><label for="fe">E-mail</label><input class="input" id="fe" type="email" autocomplete="email" value="'+esc(d.email)+'" placeholder="vous@exemple.fr"></div>'+
-    '<div class="field"><label for="fw">Mot de passe</label><input class="input" id="fw" type="password" autocomplete="new-password" placeholder="8 caractères minimum"></div>'+
+    '<div class="field"><label for="fw">Mot de passe</label><input class="input" id="fw" type="password" autocomplete="new-password" placeholder="8 caractères minimum" value="'+esc(d.pw||"")+'"></div>'+
     '<div class="field"><span class="flabel" id="fbl">Date de naissance</span><div class="dob" role="group" aria-labelledby="fbl">'+dobSel("bd","Jour",DAYS,d.bd)+dobSel("bm","Mois",MONTHS,d.bm)+dobSel("by","Année",YEARS,d.by)+'</div></div>'+
     '<label class="check"><input type="checkbox" id="fc"'+(d.cgu?' checked':'')+'><span>J\'ai 18 ans ou plus. J\'accepte les <button class="link" data-a="sheet" data-v="cgu">conditions d\'utilisation</button> et la <button class="link" data-a="sheet" data-v="cgu">politique de confidentialité</button>.</span></label>'+
     '<div class="err" id="err">'+esc(UI.err)+'</div>'+
@@ -1014,7 +1016,7 @@ app.addEventListener("submit", function(ev){
 });
 app.addEventListener("input", function(ev){
   if(ev.target.id==="dq"){ S.dir.q=ev.target.value; save(); var r=document.getElementById("dirRes"); if(r) r.innerHTML=dirResults(); return; }
-  var dk={fp:"prenom",fn:"nom",fe:"email",fb:"birth"}[ev.target.id]; if(dk){ UI.draft[dk]=ev.target.value; }
+  var dk={fp:"prenom",fn:"nom",fe:"email",fw:"pw",fb:"birth",le:"le",lp:"lp"}[ev.target.id]; if(dk){ UI.draft[dk]=ev.target.value; }
   if(ev.target.id==="pb"){ var c=document.getElementById("pbc"); if(c) c.textContent=ev.target.value.length+" / 250"; S.user.bio=ev.target.value; save(); }
 });
 app.addEventListener("change", function(ev){
