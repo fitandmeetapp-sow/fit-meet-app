@@ -470,6 +470,7 @@ function vSignup(){
   return topBar("splash",15)+'<div class="scroll pad"><div class="form">'+
     '<p class="kicker">Étape 1 sur 5</p><p class="h1">Créer mon compte</p>'+
     '<div class="field"><label for="fp">Prénom</label><input class="input" id="fp" autocomplete="given-name" value="'+esc(d.prenom)+'" placeholder="Votre prénom"></div>'+
+    '<div class="field"><label for="fn">Nom</label><input class="input" id="fn" autocomplete="family-name" value="'+esc(d.nom)+'" placeholder="Votre nom de famille"><span class="muted small">'+I.lock.replace('<svg','<svg width="12" height="12" style="vertical-align:-1px"')+' Privé : seule votre salle le voit, pour vérifier votre adhésion. Les membres voient seulement votre prénom.</span></div>'+
     '<div class="field"><label for="fe">E-mail</label><input class="input" id="fe" type="email" autocomplete="email" value="'+esc(d.email)+'" placeholder="vous@exemple.fr"></div>'+
     '<div class="field"><label for="fw">Mot de passe</label><input class="input" id="fw" type="password" autocomplete="new-password" placeholder="8 caractères minimum"></div>'+
     '<div class="field"><span class="flabel" id="fbl">Date de naissance</span><div class="dob" role="group" aria-labelledby="fbl">'+dobSel("bd","Jour",DAYS,d.bd)+dobSel("bm","Mois",MONTHS,d.bm)+dobSel("by","Année",YEARS,d.by)+'</div></div>'+
@@ -679,7 +680,7 @@ function vChat(id){
 
 function vProfil(){
   var u=S.user, g=gymOf(S.gym), mo=S.monthly.m===monthKey()?S.monthly.left:0;
-  return '<div class="scroll pad"><div class="section"><div class="me-head"><div class="ph"><img src="'+myImg()+'" alt="Ma photo"></div><div class="stack" style="gap:6px"><p class="h1" style="font-size:26px">'+esc(u.prenom)+(u.birth?' <span style="font-weight:500;font-style:normal">'+age(u.birth)+'</span>':'')+'</p>'+verifiedTag()+'<span class="muted small">'+esc(g.name)+' · '+esc(g.city)+'</span></div></div>'+
+  return '<div class="scroll pad"><div class="section"><div class="me-head"><div class="ph"><img src="'+myImg()+'" alt="Ma photo"></div><div class="stack" style="gap:6px"><p class="h1" style="font-size:26px">'+esc(u.prenom)+(u.birth?' <span style="font-weight:500;font-style:normal">'+age(u.birth)+'</span>':'')+'</p>'+verifiedTag()+'<span class="muted small">'+esc(g.name)+' · '+esc(g.city)+'</span>'+(u.nom?'<span class="muted small">'+I.lock.replace('<svg','<svg width="12" height="12" style="vertical-align:-1px"')+' Nom privé : '+esc(u.nom)+'</span>':'')+'</div></div>'+
     (u.bio?'<p style="margin:0">'+esc(u.bio)+'</p>':'')+'<div class="chips">'+intentTag(u.intent)+(u.sports||[]).map(function(s){return '<span class="tag tag-blue">'+esc(s)+'</span>';}).join("")+'</div></div>'+
     '<div class="wallet"><div class="row between"><span class="h3">Mes crédits</span><span class="small muted">1 crédit = 1 discussion illimitée</span></div><span class="num">'+credits()+'</span>'+
     '<div class="wrow"><span>Crédits à vie (offerts et achetés)</span><b>'+S.lifetime+'</b></div>'+
@@ -783,9 +784,10 @@ var actions={
   signup:function(){
     var bd=val("bd"), bm=val("bm"), by=val("by"), birth="";
     if(bd&&bm&&by){ var dt=new Date(+by, +bm-1, +bd); if(dt.getDate()===+bd && dt.getMonth()===+bm-1) birth=by+"-"+("0"+bm).slice(-2)+"-"+("0"+bd).slice(-2); else birth="bad"; }
-    var d={prenom:val("fp"), email:val("fe"), pw:val("fw"), bd:bd, bm:bm, by:by, birth:birth, cgu:document.getElementById("fc").checked}; UI.draft=d;
+    var d={prenom:val("fp"), nom:val("fn"), email:val("fe"), pw:val("fw"), bd:bd, bm:bm, by:by, birth:birth, cgu:document.getElementById("fc").checked}; UI.draft=d;
     var err="";
     if(d.prenom.length<2) err="Indiquez votre prénom.";
+    else if(d.nom.length<2) err="Indiquez votre nom de famille.";
     else if(!/^[^\s@]{2,}@[^\s@]{2,}\.[a-z]{2,}$/i.test(d.email)) err="Cet e-mail n'est pas valide.";
     else if(d.pw.length<8) err="Le mot de passe doit faire 8 caractères minimum.";
     else if(!d.birth) err="Choisissez votre jour, mois et année de naissance.";
@@ -793,7 +795,7 @@ var actions={
     else if(age(d.birth)<18) err="Fit&Meet est réservée aux personnes de 18 ans et plus.";
     else if(!d.cgu) err="Cochez la case pour accepter les conditions.";
     if(err){ UI.err=err; render(); return; }
-    S.user={prenom:d.prenom, email:d.email, birth:d.birth, av:{s:1,h:"short",hc:0,bg:0,top:0}, sports:[]};
+    S.user={prenom:d.prenom, nom:d.nom, email:d.email, birth:d.birth, av:{s:1,h:"short",hc:0,bg:0,top:0}, sports:[]};
     go("verify");
   },
   verify:function(){ S.gym=val("vg")||"g1"; UI.verifying=true; render(); setTimeout(function(){ UI.verifying=false; UI.file=null; S.verified=true; go("p1"); toast("Adhésion vérifiée. Document effacé."); }, 1600); },
@@ -863,7 +865,7 @@ app.addEventListener("submit", function(ev){
 });
 app.addEventListener("input", function(ev){
   if(ev.target.id==="dq"){ S.dir.q=ev.target.value; save(); var r=document.getElementById("dirRes"); if(r) r.innerHTML=dirResults(); return; }
-  var dk={fp:"prenom",fe:"email",fb:"birth"}[ev.target.id]; if(dk){ UI.draft[dk]=ev.target.value; }
+  var dk={fp:"prenom",fn:"nom",fe:"email",fb:"birth"}[ev.target.id]; if(dk){ UI.draft[dk]=ev.target.value; }
   if(ev.target.id==="pb"){ var c=document.getElementById("pbc"); if(c) c.textContent=ev.target.value.length+" / 250"; S.user.bio=ev.target.value; save(); }
 });
 app.addEventListener("change", function(ev){
