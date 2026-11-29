@@ -1058,7 +1058,10 @@ var actions={
   recSend:function(){ stopRec(true); },
   delete:function(){
     if(C.on && me()){ var uid=me(); UI.sheet=null; toast("Suppression en cours...");
-      Promise.all([C.db.collection("users").doc(uid).delete(), C.db.collection("private").doc(uid).delete()]).catch(function(){}).then(function(){
+      var FV=firebase.firestore.FieldValue, jobs=[];
+      Object.keys(C.myEv||{}).forEach(function(k){ jobs.push(C.db.collection("event_participants").doc(k+"_"+uid).delete()); jobs.push(C.db.collection("events_count").doc(k).set({count:FV.increment(-1)},{merge:true})); });
+      jobs.push(C.db.collection("posts").where("from","==",uid).get().then(function(s){ return Promise.all(s.docs.map(function(d){ return d.ref.delete(); })); }));
+      Promise.all(jobs.map(function(j){ return j.catch(function(){}); })).then(function(){ return Promise.all([C.db.collection("users").doc(uid).delete(), C.db.collection("private").doc(uid).delete()]); }).catch(function(){}).then(function(){
         var u=C.auth.currentUser; return u ? u.delete().catch(function(){ return C.auth.signOut(); }) : null; }).then(function(){
         stopCloud(); try{ localStorage.removeItem(KEY); }catch(e){} S=fresh(); UI={sheet:null,chatWith:null,match:null,err:"",draft:{},verifying:false,file:null,filters:false}; render(); toast("Votre compte a été supprimé."); });
       return; }
