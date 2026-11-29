@@ -35,6 +35,30 @@ service cloud.firestore {
     match /reports/{reportId} {
       allow create: if signed() && request.resource.data.from == uid();
     }
+    match /posts/{postId} {
+      allow read: if signed();
+      allow create: if signed() && request.resource.data.from == uid()
+                    && request.resource.data.t is string && request.resource.data.t.size() <= 500
+                    && request.resource.data.cheers.size() == 0;
+      allow update: if signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cheers']);
+      allow delete: if signed() && resource.data.from == uid();
+    }
+    match /notifications/{notifId} {
+      allow create: if signed() && request.resource.data.from == uid();
+      allow read, delete: if signed() && resource.data.to == uid();
+    }
+    match /event_participants/{pId} {
+      allow create: if signed() && request.resource.data.uid == uid() && pId == request.resource.data.ev + '_' + uid();
+      allow delete: if signed() && resource.data.uid == uid();
+      allow read: if signed() && (resource.data.uid == uid()
+                    || exists(/databases/$(database)/documents/event_participants/$(resource.data.ev + '_' + uid())));
+    }
+    match /events_count/{evId} {
+      allow read: if signed();
+      allow create: if signed() && request.resource.data.keys().hasOnly(['count']) && request.resource.data.count == 1;
+      allow update: if signed() && request.resource.data.keys().hasOnly(['count'])
+                    && (request.resource.data.count == resource.data.count + 1 || request.resource.data.count == resource.data.count - 1);
+    }
     match /preinscriptions/{id} {
       allow create: if request.resource.data.keys().hasOnly(['prenom', 'email', 'ville', 'salle', 'envie', 'consent', 'ts'])
                     && request.resource.data.email is string && request.resource.data.email.size() < 200
