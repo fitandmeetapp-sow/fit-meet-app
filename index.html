@@ -456,6 +456,9 @@ function publicProfile(){ var u=S.user; return {prenom:u.prenom, age:age(u.birth
 function pushProfile(){ if(!C.on||!me()||!S.user) return Promise.resolve();
   return Promise.all([ C.db.collection("users").doc(me()).set(publicProfile()),
     C.db.collection("private").doc(me()).set({nom:S.user.nom||"", email:S.user.email||"", birth:S.user.birth||"", lifetime:S.lifetime, monthly:S.monthly, welcomed:!!S.user.welcomed},{merge:true}) ]); }
+function sha(s){ return crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s).trim().toLowerCase())).then(function(h){ return Array.prototype.map.call(new Uint8Array(h), function(x){ return ("0"+x.toString(16)).slice(-2); }).join(""); }); }
+function claimGift(){ try{ if(!C.on||!S.user||!S.user.email) return; sha(S.user.email).then(function(h){ var ref=C.db.collection("preinscrits").doc(h);
+  return ref.get().then(function(d){ if(!d.exists || d.data().claimed) return; return ref.update({claimed:true}).then(function(){ S.lifetime+=2; S.user.gift=true; save(); pushProfile().catch(function(){}); render(); toast("Cadeau de préinscription : +2 crédits offerts !"); }); }); }).catch(function(){}); }catch(e){} }
 function pushCredits(){ if(!C.on||!me()||!S.user) return; clearTimeout(C.pushTimer); C.pushTimer=setTimeout(function(){ C.db.collection("private").doc(me()).set({lifetime:S.lifetime, monthly:S.monthly},{merge:true}).catch(function(){}); }, 800); }
 function toPerson(d){ var x=d.data(); return {id:d.id, n:x.prenom||"Membre", a:x.age||"", g:x.g||"X", gym:x.gym||"g1", it:x.it||"both", sp:x.sp||[], bio:x.bio||"", liked:!!C.inLikes[d.id], img:x.photo||avatarSVG(x.av||{s:1,h:"short",hc:0,bg:0,top:0}), real:true}; }
 function demoOn(){ return !C.on || !!S.demo; }
@@ -988,8 +991,9 @@ var actions={
   shuffle:function(){ S.user.photo=null; S.user.av={s:Math.floor(Math.random()*5),h:["short","long","bun","curly","buzz","pony"][Math.floor(Math.random()*6)],hc:Math.floor(Math.random()*5),bg:Math.floor(Math.random()*6),top:Math.floor(Math.random()*5)}; S.user.bio=val("pb"); save(); render(); },
   finish:function(){ S.user.bio=val("pb");
     if(C.on && me()){ var b=document.querySelector('[data-a="finish"]'); if(b) b.setAttribute("disabled","");
-      if(!S.lifetime && !S.user.welcomed){ S.lifetime=3; S.user.welcomed=true; S.monthly={m:monthKey(),left:1}; UI.sheet="welcome"; }
-      pushProfile().then(function(){ S.step="app"; S.tab="salle"; save(); startCloud(); render(); }).catch(function(e){ if(b) b.removeAttribute("disabled"); toast(fbErr(e)); }); return; } if(!S.lifetime && !S.user.welcomed){ S.lifetime=3; S.user.welcomed=true; S.monthly={m:monthKey(),left:1}; UI.sheet="welcome"; } S.step="app"; S.tab="salle"; save(); render(); },
+      var first=(!S.lifetime && !S.user.welcomed);
+      if(first){ S.lifetime=3; S.user.welcomed=true; S.monthly={m:monthKey(),left:1}; UI.sheet="welcome"; }
+      pushProfile().then(function(){ S.step="app"; S.tab="salle"; save(); startCloud(); render(); if(first) claimGift(); }).catch(function(e){ if(b) b.removeAttribute("disabled"); toast(fbErr(e)); }); return; } if(!S.lifetime && !S.user.welcomed){ S.lifetime=3; S.user.welcomed=true; S.monthly={m:monthKey(),left:1}; UI.sheet="welcome"; } S.step="app"; S.tab="salle"; save(); render(); },
   tab:function(v){ S.tab=v; UI.chatWith=null; save(); render(); },
   sheet:function(v){ UI.sheet=v; render(); },
   closeSheet:function(){ UI.sheet=null; render(); },

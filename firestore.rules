@@ -59,6 +59,13 @@ service cloud.firestore {
       allow update: if signed() && request.resource.data.keys().hasOnly(['count'])
                     && (request.resource.data.count == resource.data.count + 1 || request.resource.data.count == resource.data.count - 1);
     }
+    match /preinscrits/{h} {
+      allow create: if request.resource.data.keys().hasOnly(['ts']);
+      allow get: if signed();
+      allow update: if signed() && !resource.data.get('claimed', false)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed'])
+                    && request.resource.data.claimed == true;
+    }
     match /preinscriptions/{id} {
       allow create: if request.resource.data.keys().hasOnly(['prenom', 'email', 'ville', 'salle', 'envie', 'consent', 'ts'])
                     && request.resource.data.email is string && request.resource.data.email.size() < 200

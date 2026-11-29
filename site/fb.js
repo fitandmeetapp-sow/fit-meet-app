@@ -13,7 +13,7 @@
       if (!db) { out.className = "msg err"; out.textContent = "Connexion impossible. Vérifiez votre réseau et réessayez."; return; }
       b.setAttribute("disabled", ""); out.textContent = "Envoi...";
       r.data.ts = Date.now(); r.data.consent = true;
-      db.collection(collection).add(r.data).then(function () { mail(collection, r.data); f.reset(); out.className = "msg ok"; out.textContent = okText; })
+      db.collection(collection).add(r.data).then(function () { if (collection === "preinscriptions") gift(r.data.email); mail(collection, r.data); f.reset(); out.className = "msg ok"; out.textContent = okText; })
         .catch(function () { out.className = "msg err"; out.textContent = "L'envoi a échoué. Réessayez dans un instant."; })
         .then(function () { b.removeAttribute("disabled"); });
     });
@@ -32,9 +32,12 @@
       if (d.email) { body._replyto = d.email; body.email = d.email; }
       body._autoresponse = isGym
         ? "Bonjour " + (d.nom || "") + ",\n\nMerci pour l'intérêt que vous portez à Fit&Meet pour " + (d.salle || "votre salle") + ". Nous avons bien reçu votre demande et nous vous recontactons très vite.\n\nWhen fitness meets romance.\n\nL'équipe Fit&Meet\nfitandmeet.app@gmail.com"
-        : "Bonjour " + (d.prenom || "") + ",\n\nMerci pour votre préinscription sur Fit&Meet, la communauté des adhérents vérifiés des salles de sport. When fitness meets romance.\n\nNous vous préviendrons par e-mail dès que Fit&Meet arrive dans votre salle. Vos crédits offerts vous attendront.\n\nVous ne souhaitez plus recevoir d'e-mails de notre part ? Répondez simplement STOP à ce message.\n\nL'équipe Fit&Meet";
+        : "Bonjour " + (d.prenom || "") + ",\n\nMerci pour votre préinscription sur Fit&Meet, la communauté des adhérents vérifiés des salles de sport. When fitness meets romance.\n\nNous vous préviendrons par e-mail dès que Fit&Meet arrive dans votre salle.\n\nVotre cadeau de bienvenue : 2 crédits offerts, en plus des 3 crédits de l'inscription. Ils seront ajoutés automatiquement quand vous créerez votre compte avec cette adresse e-mail.\n\nVous ne souhaitez plus recevoir d'e-mails de notre part ? Répondez simplement STOP à ce message.\n\nL'équipe Fit&Meet";
       fetch(MAIL_TO, {method: "POST", headers: {"Content-Type": "application/json", "Accept": "application/json"}, body: JSON.stringify(body)}).catch(function () {});
     } catch (e) {}
   }
+  // Cadeau de bienvenue : 2 crédits offerts à la création du compte avec le même e-mail.
+  window.fmHash = function (s) { return crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s).trim().toLowerCase())).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }); };
+  function gift(email) { try { fmHash(email).then(function (h) { return db.collection("preinscrits").doc(h).set({ts: Date.now()}); }).catch(function () {}); } catch (e) {} }
   window.fmEmailOk = function (e) { return /^[^\s@]{2,}@[^\s@]{2,}\.[a-z]{2,}$/i.test(e); };
 })();

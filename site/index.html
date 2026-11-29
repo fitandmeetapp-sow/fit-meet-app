@@ -42,7 +42,8 @@
 
 <section id="preinscription" class="band"><div class="in" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:32px;align-items:start">
 <div><p class="kicker">Préinscription</p><h2>Soyez parmi les premiers</h2>
-<p class="lead">Laissez votre e-mail : nous vous prévenons dès que Fit&amp;Meet arrive dans votre salle. Vos crédits offerts vous attendront.</p>
+<p class="lead">Laissez votre e-mail : nous vous prévenons dès que Fit&amp;Meet arrive dans votre salle.</p>
+<p class="lead" style="color:#fff"><b>Cadeau de bienvenue : 2 crédits offerts</b> en plus des 3 crédits de l'inscription, pour discuter avec 5 personnes.</p>
 <p style="color:#C9D6E4">Votre salle n'est pas encore partenaire ? Indiquez-la : nous la contacterons.</p></div>
 <form id="pre" class="formbox" novalidate>
 <div class="row2"><div class="field"><label for="p-prenom">Prénom</label><input class="input" id="p-prenom" name="prenom" autocomplete="given-name" required></div>
@@ -67,7 +68,7 @@ fmForm("pre", "preinscriptions", function (f, val) {
   if (!fmEmailOk(d.email)) return {error: "Cet e-mail n'est pas valide."};
   if (!document.getElementById("p-consent").checked) return {error: "Cochez la case pour confirmer votre préinscription."};
   return {data: d};
-}, "Merci ! Vous êtes préinscrit. Nous vous prévenons dès le lancement.");
+}, "Merci ! Vous êtes préinscrit. Vos 2 crédits offerts vous attendent. Un e-mail de confirmation vous a été envoyé.");
 </script>
 </body>
 </html>
