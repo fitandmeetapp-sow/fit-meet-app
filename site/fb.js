@@ -13,10 +13,25 @@
       if (!db) { out.className = "msg err"; out.textContent = "Connexion impossible. Vérifiez votre réseau et réessayez."; return; }
       b.setAttribute("disabled", ""); out.textContent = "Envoi...";
       r.data.ts = Date.now(); r.data.consent = true;
-      db.collection(collection).add(r.data).then(function () { f.reset(); out.className = "msg ok"; out.textContent = okText; })
+      db.collection(collection).add(r.data).then(function () { mail(collection, r.data); f.reset(); out.className = "msg ok"; out.textContent = okText; })
         .catch(function () { out.className = "msg err"; out.textContent = "L'envoi a échoué. Réessayez dans un instant."; })
         .then(function () { b.removeAttribute("disabled"); });
     });
   };
+  // Prévenir Fit&Meet par e-mail (service gratuit FormSubmit, activé une fois par e-mail).
+  var MAIL_TO = "https://formsubmit.co/ajax/fitandmeet.app@gmail.com";
+  var LABELS = {prenom:"Prénom", email:"E-mail", ville:"Ville", salle:"Salle", envie:"Recherche", nom:"Nom et fonction", tel:"Téléphone", adherents:"Nombre d'adhérents", message:"Message"};
+  var ENVIE = {amour:"L'amour", sport:"Un partenaire d'entraînement", both:"Les deux"};
+  function mail(collection, d) {
+    try {
+      var isGym = collection === "salles_contacts", body = {};
+      body._subject = isGym ? "Fit&Meet : nouvelle demande de salle (" + (d.salle || "") + ", " + (d.ville || "") + ")" : "Fit&Meet : nouvelle préinscription (" + (d.prenom || "") + ")";
+      body._template = "table"; body._captcha = "false";
+      Object.keys(LABELS).forEach(function (k) { if (d[k] !== undefined && d[k] !== "") body[LABELS[k]] = k === "envie" ? (ENVIE[d[k]] || d[k]) : d[k]; });
+      body["Date"] = new Date(d.ts || Date.now()).toLocaleString("fr-FR");
+      if (d.email) body._replyto = d.email;
+      fetch(MAIL_TO, {method: "POST", headers: {"Content-Type": "application/json", "Accept": "application/json"}, body: JSON.stringify(body)}).catch(function () {});
+    } catch (e) {}
+  }
   window.fmEmailOk = function (e) { return /^[^\s@]{2,}@[^\s@]{2,}\.[a-z]{2,}$/i.test(e); };
 })();
