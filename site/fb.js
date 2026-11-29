@@ -25,11 +25,14 @@
   function mail(collection, d) {
     try {
       var isGym = collection === "salles_contacts", body = {};
-      body._subject = isGym ? "Fit&Meet : nouvelle demande de salle (" + (d.salle || "") + ", " + (d.ville || "") + ")" : "Fit&Meet : nouvelle préinscription (" + (d.prenom || "") + ")";
+      body._subject = isGym ? "Fit&Meet : demande de partenariat (" + (d.salle || "") + ", " + (d.ville || "") + ")" : "Fit&Meet : préinscription de " + (d.prenom || "");
       body._template = "table"; body._captcha = "false";
       Object.keys(LABELS).forEach(function (k) { if (d[k] !== undefined && d[k] !== "") body[LABELS[k]] = k === "envie" ? (ENVIE[d[k]] || d[k]) : d[k]; });
       body["Date"] = new Date(d.ts || Date.now()).toLocaleString("fr-FR");
-      if (d.email) body._replyto = d.email;
+      if (d.email) { body._replyto = d.email; body.email = d.email; }
+      body._autoresponse = isGym
+        ? "Bonjour " + (d.nom || "") + ",\n\nMerci pour l'intérêt que vous portez à Fit&Meet pour " + (d.salle || "votre salle") + ". Nous avons bien reçu votre demande et nous vous recontactons très vite.\n\nWhen fitness meets romance.\n\nL'équipe Fit&Meet\nfitandmeet.app@gmail.com"
+        : "Bonjour " + (d.prenom || "") + ",\n\nMerci pour votre préinscription sur Fit&Meet, la communauté des adhérents vérifiés des salles de sport. When fitness meets romance.\n\nNous vous préviendrons par e-mail dès que Fit&Meet arrive dans votre salle. Vos crédits offerts vous attendront.\n\nVous ne souhaitez plus recevoir d'e-mails de notre part ? Répondez simplement STOP à ce message.\n\nL'équipe Fit&Meet";
       fetch(MAIL_TO, {method: "POST", headers: {"Content-Type": "application/json", "Accept": "application/json"}, body: JSON.stringify(body)}).catch(function () {});
     } catch (e) {}
   }
