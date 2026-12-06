@@ -13,9 +13,10 @@ service cloud.firestore {
       allow read: if signed();
       allow create: if signed() && uid() == userId
                     && request.resource.data.get('verified', false) == false && request.resource.data.get('banned', false) == false
-                    && request.resource.data.get('selfie', false) == false;
+                    && request.resource.data.get('selfie', false) == false
+                    && request.resource.data.get('subEnd', 0) == 0 && request.resource.data.get('vAt', 0) == 0;
       allow update: if (signed() && uid() == userId
-                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil'])
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil', 'subEnd', 'vAt'])
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['selfie']) || request.resource.data.selfie == false))
                     || (signed() && uid() == userId
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['strikes', 'suspendedUntil'])
