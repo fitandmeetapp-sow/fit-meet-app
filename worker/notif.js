@@ -1,0 +1,130 @@
+// Fit&Meet : robot des notifications (Cloudflare Worker, gratuit).
+// Reçoit « j'ai liké / matché / écrit à X » depuis l'app, vérifie que c'est vrai
+// dans Firestore, puis envoie la notification au téléphone de X (Firebase Cloud Messaging).
+// Secret à ajouter dans Cloudflare : SA_KEY = contenu du fichier JSON du compte de service Firebase.
+const PROJECT = "fitandmeet-2da26";
+const ORIGINS = ["https://fitandmeetapp-sow.github.io"];
+const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+const RECENT = 5 * 60 * 1000;
+
+let jwkCache = null, jwkUntil = 0, gTok = null, gUntil = 0;
+
+function cors(origin) {
+  const o = ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin || "") ? origin : ORIGINS[0];
+  return { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
+}
+const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: { "Content-Type": "application/json", ...h } });
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+
+// 1. Vérifier qui appelle (jeton de connexion Firebase de l'utilisateur)
+async function verifyIdToken(tok) {
+  const [h, p, s] = (tok || "").split(".");
+  if (!s) throw new Error("token");
+  const head = JSON.parse(new TextDecoder().decode(unb64u(h))), pay = JSON.parse(new TextDecoder().decode(unb64u(p)));
+  if (Date.now() > jwkUntil) {
+    const r = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+    jwkCache = (await r.json()).keys; jwkUntil = Date.now() + 3600e3;
+  }
+  const jwk = jwkCache.find((k) => k.kid === head.kid);
+  if (!jwk || head.alg !== "RS256") throw new Error("kid");
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, unb64u(s), new TextEncoder().encode(h + "." + p));
+  const now = Date.now() / 1000;
+  if (!ok || pay.aud !== PROJECT || pay.iss !== "https://securetoken.google.com/" + PROJECT || pay.exp < now || !pay.sub) throw new Error("bad");
+  return pay.sub;
+}
+
+// 2. Jeton Google du robot (compte de service)
+async function googleToken(env) {
+  if (gTok && Date.now() < gUntil) return gTok;
+  const sa = JSON.parse(env.SA_KEY);
+  const now = Math.floor(Date.now() / 1000);
+  const enc = (o) => b64u(new TextEncoder().encode(JSON.stringify(o)));
+  const unsigned = enc({ alg: "RS256", typ: "JWT" }) + "." + enc({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 });
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s/g, "");
+  const key = await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(pem), (c) => c.charCodeAt(0)), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=" + unsigned + "." + b64u(sig) });
+  const d = await r.json(); if (!d.access_token) throw new Error("google");
+  gTok = d.access_token; gUntil = Date.now() + 50 * 60e3; return gTok;
+}
+
+// Lecture Firestore (valeurs simplifiées)
+function val(v) {
+  if (!v) return undefined;
+  if ("stringValue" in v) return v.stringValue;
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return v.doubleValue;
+  if ("booleanValue" in v) return v.booleanValue;
+  if ("arrayValue" in v) return (v.arrayValue.values || []).map(val);
+  if ("mapValue" in v) { const o = {}; for (const k in v.mapValue.fields || {}) o[k] = val(v.mapValue.fields[k]); return o; }
+  return undefined;
+}
+async function getDoc(tok, path) {
+  const r = await fetch(FS + "/" + path, { headers: { Authorization: "Bearer " + tok } });
+  if (r.status !== 200) return null;
+  const d = await r.json(), o = {}; for (const k in d.fields || {}) o[k] = val(d.fields[k]); return o;
+}
+async function removeTokens(tok, uid, bad) {
+  const body = { writes: [{ transform: { document: `projects/${PROJECT}/databases/(default)/documents/private/${uid}`, fieldTransforms: [{ fieldPath: "pushTokens", removeAllFromArray: { values: bad.map((t) => ({ stringValue: t })) } }] } }] };
+  await fetch(FS.replace("/documents", "/documents:commit"), { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+const pid = (a, b) => [a, b].sort().join("_");
+const recent = (ts) => typeof ts === "number" && Math.abs(Date.now() - ts) < RECENT;
+
+// 3. Vérifier que l'événement est réel, et préparer le texte
+async function build(tok, from, b) {
+  const to = String(b.to || ""), type = b.type;
+  if (!/^[A-Za-z0-9]{10,40}$/.test(to) || to === from) return null;
+  if (type === "like") {
+    const l = await getDoc(tok, `likes/${from}_${to}`);
+    if (!l || !recent(l.ts)) return null;
+    return { to, title: "Fit&Meet", body: "Quelqu'un vous a liké ❤️ Découvrez qui dans l'app.", tag: "like", url: "./?tab=likes" };
+  }
+  const m = await getDoc(tok, `matches/${pid(from, to)}`);
+  if (!m || !(m.users || []).includes(from) || !(m.users || []).includes(to) || m.blockedBy) return null;
+  if (type === "match") {
+    if (!recent(m.created || m.ts)) return null;
+    return { to, title: "C'est un match ! 🎉", body: "Vous avez un nouveau match sur Fit&Meet. Ouvrez la discussion avant 7 jours.", tag: "match-" + pid(from, to), url: "./?tab=messages" };
+  }
+  if (type === "msg") {
+    if (!m.last || m.last.from !== from || !recent(m.last.ts) || !m.opened) return null;
+    const u = await getDoc(tok, `users/${from}`);
+    return { to, title: (u && u.prenom ? u.prenom : "Fit&Meet"), body: "Vous a envoyé un message 💬", tag: "msg-" + pid(from, to), url: "./?tab=messages" };
+  }
+  return null;
+}
+async function buildNotif(tok, from, b) {
+  const id = String(b.id || "");
+  if (!/^[A-Za-z0-9]{10,40}$/.test(id)) return null;
+  const n = await getDoc(tok, `notifications/${id}`);
+  if (!n || n.from !== from || !n.to || !recent(n.ts)) return null;
+  return { to: n.to, title: "Fit&Meet", body: String(n.t || "").slice(0, 180), tag: "n-" + id, url: "./" };
+}
+
+export default {
+  async fetch(req, env) {
+    const h = cors(req.headers.get("Origin"));
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+    if (req.method !== "POST") return json({ ok: true, service: "fitmeet-notif" }, 200, h);
+    if (!env.SA_KEY) return json({ error: "not_configured" }, 503, h);
+    let from; try { from = await verifyIdToken((req.headers.get("Authorization") || "").replace(/^Bearer /, "")); } catch (e) { return json({ error: "auth" }, 401, h); }
+    let b; try { b = await req.json(); } catch (e) { return json({ error: "body" }, 400, h); }
+    const tok = await googleToken(env);
+    const n = b.type === "notif" ? await buildNotif(tok, from, b) : await build(tok, from, b);
+    if (!n) return json({ sent: 0, reason: "refused" }, 200, h);
+    const priv = await getDoc(tok, `private/${n.to}`);
+    const tokens = (priv && priv.pushTokens) || [];
+    let sent = 0; const bad = [];
+    for (const t of tokens.slice(-5)) {
+      const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
+        method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" },
+        body: JSON.stringify({ message: { token: t, data: { title: n.title, body: n.body, tag: n.tag, url: n.url }, webpush: { headers: { Urgency: "high", TTL: "86400" } } } }),
+      });
+      if (r.ok) sent++; else if (r.status === 404 || r.status === 400) bad.push(t);
+    }
+    if (bad.length) await removeTokens(tok, n.to, bad);
+    return json({ sent }, 200, h);
+  },
+};
