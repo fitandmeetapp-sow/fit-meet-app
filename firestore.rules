@@ -5,7 +5,8 @@ service cloud.firestore {
     function uid() { return request.auth.uid; }
     function isAdmin() { return signed() && uid() in ['SK8b4HfEJEaFgwE8PDQgTs1sqvD3']; }
     function me() { return /databases/$(database)/documents/users/$(uid()); }
-    function okMember() { return !exists(me()) || (get(me()).data.get('banned', false) == false && get(me()).data.get('verified', true) == true); }
+    function okMember() { return !exists(me()) || (get(me()).data.get('banned', false) == false && get(me()).data.get('verified', true) == true
+                                                    && get(me()).data.get('suspendedUntil', 0) < request.time.toMillis()); }
     function notBanned() { return !exists(me()) || get(me()).data.get('banned', false) == false; }
 
     match /users/{userId} {
@@ -13,7 +14,11 @@ service cloud.firestore {
       allow create: if signed() && uid() == userId
                     && request.resource.data.get('verified', false) == false && request.resource.data.get('banned', false) == false;
       allow update: if (signed() && uid() == userId
-                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason']))
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil']))
+                    || (signed() && uid() == userId
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['strikes', 'suspendedUntil'])
+                    && request.resource.data.get('strikes', 0) == resource.data.get('strikes', 0) + 1
+                    && request.resource.data.get('suspendedUntil', 0) >= resource.data.get('suspendedUntil', 0))
                     || isAdmin();
       allow delete: if (signed() && uid() == userId) || isAdmin();
     }
