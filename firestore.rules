@@ -12,9 +12,11 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if signed();
       allow create: if signed() && uid() == userId
-                    && request.resource.data.get('verified', false) == false && request.resource.data.get('banned', false) == false;
+                    && request.resource.data.get('verified', false) == false && request.resource.data.get('banned', false) == false
+                    && request.resource.data.get('selfie', false) == false;
       allow update: if (signed() && uid() == userId
-                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil']))
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil'])
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['selfie']) || request.resource.data.selfie == false))
                     || (signed() && uid() == userId
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['strikes', 'suspendedUntil'])
                     && request.resource.data.get('strikes', 0) == resource.data.get('strikes', 0) + 1
@@ -30,6 +32,13 @@ service cloud.firestore {
       allow create, update: if (signed() && vId == uid() && request.resource.data.uid == uid()
                     && request.resource.data.status == 'pending') || isAdmin();
       allow delete: if isAdmin() || (signed() && vId == uid());
+    }
+    match /selfies/{sId} {
+      allow read: if isAdmin() || (signed() && sId == uid());
+      allow create, update: if (signed() && sId == uid() && request.resource.data.uid == uid()
+                    && request.resource.data.status == 'pending' && request.resource.data.photo is string
+                    && request.resource.data.photo.size() < 1000000) || isAdmin();
+      allow delete: if isAdmin() || (signed() && sId == uid());
     }
     match /likes/{likeId} {
       allow read: if signed() && (resource.data.from == uid() || resource.data.to == uid());
