@@ -1158,13 +1158,16 @@ var actions={
   viewImg:function(v,el){ UI.sheet="img"; UI.imgSrc=el.getAttribute("src"); render(); },
   rec:function(){ startRec(); },
   admin:function(v){ if(!isAdminUid()) return; S.tab="admin"; AD.tab=v||AD.tab; UI.chatWith=null; var map={verif:"verifs",reports:"reports",pres:"pres",members:"users"}; AD[map[AD.tab]]=null; adLoad(AD.tab); render(); },
-  adValidate:function(v){ var x=null; (AD.verifs||[]).forEach(function(y){ if(y.id===v) x=y; }); if(!x) return;
+  adOrphan:function(v){ return C.db.collection("users").doc(v).get().then(function(d){ if(d.exists) return false; return C.db.collection("verifications").doc(v).delete().then(function(){ AD.verifs=(AD.verifs||[]).filter(function(y){return y.id!==v;}); UI.sheet=null; render(); toast("Ce compte a été supprimé : sa preuve est effacée."); return true; }); }); },
+  adValidate:function(v){ var x=null; actions.adOrphan(v).then(function(gone){ if(!gone) actions.adValidate2(v); }).catch(function(e){ toast(fbErr(e)); }); },
+  adValidate2:function(v){ var x=null; (AD.verifs||[]).forEach(function(y){ if(y.id===v) x=y; }); if(!x) return;
     var n=val("fxn"+v)||x.gymName, c=val("fxc"+v)||x.gymCity, b=C.db.batch();
     b.set(C.db.collection("users").doc(v),{verified:true, vstatus:"ok", vreason:"", gym:gymKey(n,c), gymName:n, gymCity:c},{merge:true});
     b.set(C.db.collection("verifications").doc(v),{status:"ok", photo:firebase.firestore.FieldValue.delete(), checkedAt:Date.now()},{merge:true});
     b.commit().then(function(){ adNotify(v,"Bonne nouvelle : votre adhésion est validée ✅ Vous pouvez maintenant liker et discuter."); AD.verifs=AD.verifs.filter(function(y){return y.id!==v;}); render(); toast("Membre validé. La photo de la carte est effacée."); }).catch(function(e){ toast(fbErr(e)); }); },
   adRefuse:function(v){ UI.sheet="adref:"+v; render(); },
-  adRefuseDo:function(v){ var id=v.split("|")[0], why=v.split("|").slice(1).join("|"), b=C.db.batch();
+  adRefuseDo:function(v){ var id0=v.split("|")[0]; actions.adOrphan(id0).then(function(gone){ if(!gone) actions.adRefuseDo2(v); }).catch(function(e){ toast(fbErr(e)); }); },
+  adRefuseDo2:function(v){ var id=v.split("|")[0], why=v.split("|").slice(1).join("|"), b=C.db.batch();
     b.set(C.db.collection("users").doc(id),{verified:false, vstatus:"refused", vreason:why},{merge:true});
     b.set(C.db.collection("verifications").doc(id),{status:"refused", reason:why, photo:firebase.firestore.FieldValue.delete(), checkedAt:Date.now()},{merge:true});
     b.commit().then(function(){ adNotify(id,"Votre preuve d'adhésion n'a pas pu être validée : "+why+". Renvoyez-en une depuis l'app."); AD.verifs=(AD.verifs||[]).filter(function(y){return y.id!==id;}); UI.sheet=null; render(); toast("Preuve refusée. Le membre est prévenu."); }).catch(function(e){ toast(fbErr(e)); }); },
@@ -1191,6 +1194,7 @@ var actions={
     if(C.on && me()){ var uid=me(); UI.sheet=null; toast("Suppression en cours...");
       var FV=firebase.firestore.FieldValue, jobs=[];
       Object.keys(C.myEv||{}).forEach(function(k){ jobs.push(C.db.collection("event_participants").doc(k+"_"+uid).delete()); jobs.push(C.db.collection("events_count").doc(k).set({count:FV.increment(-1)},{merge:true})); });
+      jobs.push(C.db.collection("verifications").doc(uid).delete());
       jobs.push(C.db.collection("posts").where("from","==",uid).get().then(function(s){ return Promise.all(s.docs.map(function(d){ return d.ref.delete(); })); }));
       Promise.all(jobs.map(function(j){ return j.catch(function(){}); })).then(function(){ return Promise.all([C.db.collection("users").doc(uid).delete(), C.db.collection("private").doc(uid).delete()]); }).catch(function(){}).then(function(){
         var u=C.auth.currentUser; return u ? u.delete().catch(function(){ return C.auth.signOut(); }) : null; }).then(function(){
