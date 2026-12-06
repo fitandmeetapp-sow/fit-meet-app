@@ -51,3 +51,11 @@ textarea.input{min-height:110px;resize:vertical}
 footer{border-top:1px solid var(--line);padding-block:24px;color:var(--mute);font-size:13px}
 footer .in{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between}
 footer a{color:var(--mute)}
+
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:22px}
+.ft{background:var(--card);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.ft b{font-size:16px}
+.ft p{margin:0;color:#C3D0DE;font-size:14px}
+.ft .st{align-self:flex-start;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:999px}
+.st.ok{background:rgba(61,190,139,.15);color:var(--ok)}
+.st.soon{background:rgba(229,161,58,.16);color:#F5C77E}
