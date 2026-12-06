@@ -14,10 +14,15 @@ service cloud.firestore {
       allow create: if signed() && uid() == userId
                     && request.resource.data.get('verified', false) == false && request.resource.data.get('banned', false) == false
                     && request.resource.data.get('selfie', false) == false
-                    && request.resource.data.get('subEnd', 0) == 0 && request.resource.data.get('vAt', 0) == 0;
+                    && request.resource.data.get('subEnd', 0) == 0 && request.resource.data.get('vAt', 0) == 0
+                    && request.resource.data.get('dpts', 0) == 0 && request.resource.data.get('dban', 0) == 0
+                    && request.resource.data.get('mTot', 0) == 0 && !('dval' in request.resource.data);
       allow update: if (signed() && uid() == userId
-                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil', 'subEnd', 'vAt'])
-                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['selfie']) || request.resource.data.selfie == false))
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil', 'subEnd', 'vAt', 'dban', 'mTot', 'dval'])
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['selfie']) || request.resource.data.selfie == false)
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dpts', 'dm', 'dTot', 'wTot', 'dser', 'dbest', 'dlast', 'dwk'])
+                        || (resource.data.get('dban', 0) < request.time.toMillis() && request.resource.data.get('dpts', 0) is int
+                            && request.resource.data.get('dpts', 0) <= (request.resource.data.get('dm', '') == resource.data.get('dm', '') ? resource.data.get('dpts', 0) : 0) + 30)))
                     || (signed() && uid() == userId
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['strikes', 'suspendedUntil'])
                     && request.resource.data.get('strikes', 0) == resource.data.get('strikes', 0) + 1
@@ -60,6 +65,27 @@ service cloud.firestore {
                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t', 'edited']);
         allow delete: if signed() && resource.data.from == uid();
       }
+    }
+    match /defis/{dId} {
+      allow read: if signed();
+      allow write: if isAdmin();
+    }
+    match /events/{eId} {
+      allow read: if signed();
+      allow write: if isAdmin();
+    }
+    match /defi_preuves/{pId} {
+      allow read: if isAdmin() || (signed() && resource.data.uid == uid());
+      allow create, update: if (signed() && okMember() && pId == request.resource.data.defi + '_' + uid()
+                    && request.resource.data.uid == uid() && request.resource.data.status == 'pending'
+                    && request.resource.data.link is string && request.resource.data.link.size() < 500
+                    && (resource == null || resource.data.status != 'ok')
+                    && get(me()).data.get('dban', 0) < request.time.toMillis()) || isAdmin();
+      allow delete: if isAdmin() || (signed() && resource.data.uid == uid());
+    }
+    match /rewards/{rId} {
+      allow create: if isAdmin();
+      allow read, delete: if isAdmin() || (signed() && resource.data.to == uid());
     }
     match /reports/{reportId} {
       allow create: if signed() && request.resource.data.from == uid();
