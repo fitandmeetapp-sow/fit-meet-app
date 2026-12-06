@@ -3,18 +3,32 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null; }
     function uid() { return request.auth.uid; }
+    function isAdmin() { return signed() && uid() in ['SK8b4HfEJEaFgwE8PDQgTs1sqvD3']; }
+    function me() { return /databases/$(database)/documents/users/$(uid()); }
+    function okMember() { return !exists(me()) || (get(me()).data.get('banned', false) == false && get(me()).data.get('verified', true) == true); }
+    function notBanned() { return !exists(me()) || get(me()).data.get('banned', false) == false; }
 
     match /users/{userId} {
       allow read: if signed();
-      allow create, update: if signed() && uid() == userId;
-      allow delete: if signed() && uid() == userId;
+      allow create: if signed() && uid() == userId
+                    && request.resource.data.get('verified', false) == false && request.resource.data.get('banned', false) == false;
+      allow update: if (signed() && uid() == userId
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason']))
+                    || isAdmin();
+      allow delete: if (signed() && uid() == userId) || isAdmin();
     }
     match /private/{userId} {
-      allow read, write: if signed() && uid() == userId;
+      allow read, write: if (signed() && uid() == userId) || isAdmin();
+    }
+    match /verifications/{vId} {
+      allow read: if isAdmin() || (signed() && vId == uid());
+      allow create, update: if (signed() && vId == uid() && request.resource.data.uid == uid()
+                    && request.resource.data.status == 'pending') || isAdmin();
+      allow delete: if isAdmin() || (signed() && vId == uid());
     }
     match /likes/{likeId} {
       allow read: if signed() && (resource.data.from == uid() || resource.data.to == uid());
-      allow create, update: if signed() && request.resource.data.from == uid() && likeId == uid() + '_' + request.resource.data.to;
+      allow create, update: if signed() && okMember() && request.resource.data.from == uid() && likeId == uid() + '_' + request.resource.data.to;
       allow delete: if signed() && resource.data.from == uid();
     }
     match /matches/{matchId} {
@@ -24,7 +38,7 @@ service cloud.firestore {
       match /messages/{messageId} {
         function m() { return get(/databases/$(database)/documents/matches/$(matchId)).data; }
         allow read: if signed() && uid() in m().users;
-        allow create: if signed() && request.resource.data.from == uid() && uid() in m().users
+        allow create: if signed() && okMember() && request.resource.data.from == uid() && uid() in m().users
                       && m().get('opened', false) == true && m().get('blockedBy', '') == ''
                       && request.resource.data.get('data', '').size() < 1000000;
         allow update: if signed() && resource.data.from == uid()
@@ -34,14 +48,15 @@ service cloud.firestore {
     }
     match /reports/{reportId} {
       allow create: if signed() && request.resource.data.from == uid();
+      allow read, delete: if isAdmin();
     }
     match /posts/{postId} {
       allow read: if signed();
-      allow create: if signed() && request.resource.data.from == uid()
+      allow create: if signed() && okMember() && request.resource.data.from == uid()
                     && request.resource.data.t is string && request.resource.data.t.size() <= 500
                     && request.resource.data.cheers.size() == 0;
       allow update: if signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cheers']);
-      allow delete: if signed() && resource.data.from == uid();
+      allow delete: if (signed() && resource.data.from == uid()) || isAdmin();
     }
     match /notifications/{notifId} {
       allow create: if signed() && request.resource.data.from == uid();
@@ -65,14 +80,17 @@ service cloud.firestore {
       allow update: if signed() && !resource.data.get('claimed', false)
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed'])
                     && request.resource.data.claimed == true;
+      allow delete, list: if isAdmin();
     }
     match /preinscriptions/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['prenom', 'email', 'ville', 'salle', 'envie', 'consent', 'ts'])
+      allow read, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['prenom', 'email', 'ville', 'salle', 'envie', 'sexe', 'consent', 'ts'])
                     && request.resource.data.email is string && request.resource.data.email.size() < 200
                     && request.resource.data.prenom is string && request.resource.data.prenom.size() < 100
                     && request.resource.data.consent == true;
     }
     match /salles_contacts/{id} {
+      allow read, delete: if isAdmin();
       allow create: if request.resource.data.keys().hasOnly(['salle', 'ville', 'nom', 'email', 'tel', 'adherents', 'message', 'consent', 'ts'])
                     && request.resource.data.email is string && request.resource.data.email.size() < 200
                     && request.resource.data.message is string && request.resource.data.message.size() < 3000

@@ -50,6 +50,8 @@
 <div class="field"><label for="p-ville">Ville</label><input class="input" id="p-ville" name="ville" autocomplete="address-level2"></div></div>
 <div class="field"><label for="p-email">E-mail</label><input class="input" id="p-email" name="email" type="email" autocomplete="email" required></div>
 <div class="field"><label for="p-salle">Ma salle de sport</label><input class="input" id="p-salle" name="salle" placeholder="Nom de la salle"></div>
+<div class="field"><span class="lb">Je suis</span><div class="chips">
+<label><input type="radio" name="sexe" value="F"> Une femme</label><label><input type="radio" name="sexe" value="H"> Un homme</label><label><input type="radio" name="sexe" value="X"> Autre</label></div></div>
 <div class="field"><span class="lb">Je cherche</span><div class="chips">
 <label><input type="radio" name="envie" value="amour"> L'amour</label><label><input type="radio" name="envie" value="sport"> Un partenaire d'entraînement</label><label><input type="radio" name="envie" value="both" checked> Les deux</label></div></div>
 <label class="check"><input type="checkbox" name="consent" id="p-consent"><span>J'ai 18 ans ou plus et j'accepte que Fit&amp;Meet m'écrive au sujet du lancement. Je peux me désinscrire à tout moment. Voir la <a href="../confidentialite.html">politique de confidentialité</a>.</span></label>
@@ -63,9 +65,10 @@
 <script src="fb.js"></script>
 <script>
 fmForm("pre", "preinscriptions", function (f, val) {
-  var d = {prenom: val(f, "prenom"), email: val(f, "email").toLowerCase(), ville: val(f, "ville"), salle: val(f, "salle"), envie: (f.querySelector("input[name=envie]:checked") || {}).value || "both"};
+  var d = {prenom: val(f, "prenom"), email: val(f, "email").toLowerCase(), ville: val(f, "ville"), salle: val(f, "salle"), envie: (f.querySelector("input[name=envie]:checked") || {}).value || "both", sexe: (f.querySelector("input[name=sexe]:checked") || {}).value || ""};
   if (d.prenom.length < 2) return {error: "Indiquez votre prénom."};
   if (!fmEmailOk(d.email)) return {error: "Cet e-mail n'est pas valide."};
+  if (!d.sexe) return {error: "Indiquez si vous êtes une femme, un homme ou autre."};
   if (!document.getElementById("p-consent").checked) return {error: "Cochez la case pour confirmer votre préinscription."};
   return {data: d};
 }, "Merci ! Vous êtes préinscrit. Vos 2 crédits offerts vous attendent. Un e-mail de confirmation vous a été envoyé.");

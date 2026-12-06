@@ -20,14 +20,14 @@
   };
   // Prévenir Fit&Meet par e-mail (service gratuit FormSubmit, activé une fois par e-mail).
   var MAIL_TO = "https://formsubmit.co/ajax/fitandmeet.app@gmail.com";
-  var LABELS = {prenom:"Prénom", email:"E-mail", ville:"Ville", salle:"Salle", envie:"Recherche", nom:"Nom et fonction", tel:"Téléphone", adherents:"Nombre d'adhérents", message:"Message"};
+  var LABELS = {prenom:"Prénom", sexe:"Sexe", email:"E-mail", ville:"Ville", salle:"Salle", envie:"Recherche", nom:"Nom et fonction", tel:"Téléphone", adherents:"Nombre d'adhérents", message:"Message"};
   var ENVIE = {amour:"L'amour", sport:"Un partenaire d'entraînement", both:"Les deux"};
   function mail(collection, d) {
     try {
       var isGym = collection === "salles_contacts", body = {};
       body._subject = isGym ? "Fit&Meet : demande de partenariat (" + (d.salle || "") + ", " + (d.ville || "") + ")" : "Fit&Meet : préinscription de " + (d.prenom || "");
       body._template = "table"; body._captcha = "false";
-      Object.keys(LABELS).forEach(function (k) { if (d[k] !== undefined && d[k] !== "") body[LABELS[k]] = k === "envie" ? (ENVIE[d[k]] || d[k]) : d[k]; });
+      Object.keys(LABELS).forEach(function (k) { if (d[k] !== undefined && d[k] !== "") body[LABELS[k]] = k === "envie" ? (ENVIE[d[k]] || d[k]) : (k === "sexe" ? ({F:"Femme",H:"Homme",X:"Autre"}[d[k]] || d[k]) : d[k]); });
       body["Date"] = new Date(d.ts || Date.now()).toLocaleString("fr-FR");
       if (d.email) { body._replyto = d.email; body.email = d.email; }
       body._autoresponse = isGym
