@@ -6,6 +6,7 @@ const PROJECT = "fitandmeet-2da26";
 const ORIGINS = ["https://fitandmeetapp-sow.github.io"];
 const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 const RECENT = 5 * 60 * 1000;
+const ADMINS = ["SK8b4HfEJEaFgwE8PDQgTs1sqvD3"];
 
 let jwkCache = null, jwkUntil = 0, gTok = null, gUntil = 0;
 
@@ -103,7 +104,55 @@ async function buildNotif(tok, from, b) {
   return { to: n.to, title: "Fit&Meet", body: String(n.t || "").slice(0, 180), tag: "n-" + id, url: "./" };
 }
 
+async function sendTo(tok, uid, n, tokens) {
+  let sent = 0; const bad = [];
+  for (const t of tokens.slice(-5)) {
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
+      method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { token: t, data: { title: n.title, body: n.body, tag: n.tag, url: n.url }, webpush: { headers: { Urgency: "high", TTL: "86400" } } } }),
+    });
+    if (r.ok) sent++; else if (r.status === 404 || r.status === 400) bad.push(t);
+  }
+  if (bad.length) await removeTokens(tok, uid, bad);
+  return sent;
+}
+
+// 4. Rappel automatique : chaque jour, aux membres qui n'ont pas noté de séance depuis 5 jours
+//    (seulement si le rappel est activé, au plus une fois tous les 5 jours, et pas après 30 jours d'absence).
+const DAY = 86400000;
+const REMS = [
+  "Ça fait {d} jours sans salle. Une petite séance aujourd'hui ? 💪",
+  "Vos baskets s'ennuient : {d} jours sans séance. On y retourne ?",
+  "{d} jours sans séance : le meilleur moment pour reprendre, c'est aujourd'hui.",
+  "Même 20 minutes comptent. Une séance aujourd'hui ?",
+  "Votre objectif de la semaine vous attend. Une séance et c'est reparti !",
+  "Le défi du jour vous attend à la salle 🔥",
+];
+async function remind(env, only) {
+  const tok = await googleToken(env), now = Date.now();
+  const q = { structuredQuery: { from: [{ collectionId: "private" }], where: { compositeFilter: { op: "AND", filters: [
+    { fieldFilter: { field: { fieldPath: "sLast" }, op: "LESS_THAN_OR_EQUAL", value: { integerValue: String(now - 5 * DAY) } } },
+    { fieldFilter: { field: { fieldPath: "sLast" }, op: "GREATER_THAN", value: { integerValue: String(now - 31 * DAY) } } } ] } }, limit: 500 } };
+  const r = await fetch(FS + ":runQuery", { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(q) });
+  const rows = await r.json(); let n = 0;
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row.document) continue;
+    const f = {}; for (const k in row.document.fields || {}) f[k] = val(row.document.fields[k]);
+    const uid = row.document.name.split("/").pop();
+    if (only && uid !== only) continue;
+    if (f.sRem === false || !(f.pushTokens || []).length) continue;
+    if (now - Math.max(f.sLast || 0, f.sRemAt || 0) < 5 * DAY - 3600e3) continue;
+    const d = Math.floor((now - f.sLast) / DAY);
+    const body = REMS[Math.floor(Math.random() * REMS.length)].replace("{d}", d);
+    await sendTo(tok, uid, { title: "Fit&Meet", body, tag: "rappel", url: "./?tab=seances" }, f.pushTokens);
+    await fetch(FS + `/private/${uid}?updateMask.fieldPaths=sRemAt`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { sRemAt: { integerValue: String(now) } } }) });
+    n++;
+  }
+  return n;
+}
+
 export default {
+  async scheduled(event, env, ctx) { if (env.SA_KEY) ctx.waitUntil(remind(env)); },
   async fetch(req, env) {
     const h = cors(req.headers.get("Origin"));
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
@@ -111,20 +160,12 @@ export default {
     if (!env.SA_KEY) return json({ error: "not_configured" }, 503, h);
     let from; try { from = await verifyIdToken((req.headers.get("Authorization") || "").replace(/^Bearer /, "")); } catch (e) { return json({ error: "auth" }, 401, h); }
     let b; try { b = await req.json(); } catch (e) { return json({ error: "body" }, 400, h); }
+    if (b.type === "rappelTest") { if (!ADMINS.includes(from)) return json({ error: "admin" }, 403, h); return json({ rappels: await remind(env, from) }, 200, h); }
     const tok = await googleToken(env);
     const n = b.type === "notif" ? await buildNotif(tok, from, b) : await build(tok, from, b);
     if (!n) return json({ sent: 0, reason: "refused" }, 200, h);
     const priv = await getDoc(tok, `private/${n.to}`);
-    const tokens = (priv && priv.pushTokens) || [];
-    let sent = 0; const bad = [];
-    for (const t of tokens.slice(-5)) {
-      const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, {
-        method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" },
-        body: JSON.stringify({ message: { token: t, data: { title: n.title, body: n.body, tag: n.tag, url: n.url }, webpush: { headers: { Urgency: "high", TTL: "86400" } } } }),
-      });
-      if (r.ok) sent++; else if (r.status === 404 || r.status === 400) bad.push(t);
-    }
-    if (bad.length) await removeTokens(tok, n.to, bad);
+    const sent = await sendTo(tok, n.to, n, (priv && priv.pushTokens) || []);
     return json({ sent }, 200, h);
   },
 };

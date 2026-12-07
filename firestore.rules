@@ -16,9 +16,10 @@ service cloud.firestore {
                     && request.resource.data.get('selfie', false) == false
                     && request.resource.data.get('subEnd', 0) == 0 && request.resource.data.get('vAt', 0) == 0
                     && request.resource.data.get('dpts', 0) == 0 && request.resource.data.get('dban', 0) == 0
-                    && request.resource.data.get('mTot', 0) == 0;
+                    && request.resource.data.get('mTot', 0) == 0 && request.resource.data.get('refN', 0) == 0
+                    && request.resource.data.get('refPaid', false) == false;
       allow update: if (signed() && uid() == userId
-                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil', 'subEnd', 'vAt', 'dban'])
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil', 'subEnd', 'vAt', 'dban', 'ref', 'refN', 'refPaid'])
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['selfie']) || request.resource.data.selfie == false)
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dpts', 'dm', 'dTot', 'wTot', 'mTot', 'dser', 'dbest', 'dlast', 'dwk', 'dmo'])
                         || (resource.data.get('dban', 0) < request.time.toMillis() && request.resource.data.get('dpts', 0) is int
@@ -65,6 +66,16 @@ service cloud.firestore {
                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t', 'edited']);
         allow delete: if signed() && resource.data.from == uid();
       }
+    }
+    match /gym_activity/{gId} {
+      allow read: if signed();
+      allow create: if signed() && okMember() && gId == request.resource.data.m + '_' + request.resource.data.gym
+                    && request.resource.data.keys().hasOnly(['m', 'gym', 'name', 'city', 'n', 'u'])
+                    && request.resource.data.n == 1 && request.resource.data.u == 1;
+      allow update: if signed() && okMember()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'u', 'name', 'city'])
+                    && (request.resource.data.n == resource.data.n + 1 || request.resource.data.n == resource.data.n - 1)
+                    && request.resource.data.u >= resource.data.u - 1 && request.resource.data.u <= resource.data.u + 1;
     }
     match /events/{eId} {
       allow read: if signed();
