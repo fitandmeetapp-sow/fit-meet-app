@@ -141,6 +141,14 @@ service cloud.firestore {
                          && request.resource.data.partner == '' && request.resource.data.pName == ''));
       allow delete: if (signed() && sid == uid()) || isAdmin();
     }
+    match /ref_rewards/{fid} {
+      allow create: if signed() && fid == uid() && request.resource.data.keys().hasOnly(['ref', 'ts', 'claimed'])
+                    && request.resource.data.claimed == false && request.resource.data.ref is string && request.resource.data.ref != uid()
+                    && request.resource.data.ref == get(me()).data.get('ref', '') && get(me()).data.get('refPaid', false) == true;
+      allow read: if signed() && (resource.data.ref == uid() || fid == uid());
+      allow update: if signed() && resource.data.ref == uid() && resource.data.claimed == false
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed']) && request.resource.data.claimed == true;
+    }
     match /events/{eId} {
       allow read: if signed();
       allow write: if isAdmin();
