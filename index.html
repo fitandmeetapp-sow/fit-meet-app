@@ -303,6 +303,11 @@ img.bl{filter:blur(16px);transform:scale(1.25)}
 .cd.off{opacity:.35}
 .cd.x{background:transparent;border:0}
 .dsum{display:flex;gap:8px}
+.fr-blue{box-shadow:0 0 0 3px #4E8FD0}.fr-rose{box-shadow:0 0 0 3px #C4285F}.fr-gold{box-shadow:0 0 0 3px #E8B84A}
+.profile-photo.fr-blue,.profile-photo.fr-rose,.profile-photo.fr-gold{box-shadow:0 0 0 4px currentColor}.profile-photo.fr-blue{color:#4E8FD0}.profile-photo.fr-rose{color:#C4285F}.profile-photo.fr-gold{color:#E8B84A}
+.lvg{display:grid;grid-template-columns:auto 1fr;gap:0}.lvg>div{display:contents}.lvg span{padding:8px 6px;border-bottom:1px solid var(--line);font-size:13px}.lvg .on span{color:var(--ink);font-weight:800}.lvg .off span{color:var(--mute)}
+.md{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-size:12px;font-weight:900;color:#0B1530;flex:none}.md1{background:#E8B84A}.md2{background:#C9CED6}.md3{background:#C98A5A}
+.sess{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.sess:last-child{border-bottom:0}
 .dsum>div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
 .dsum b{display:block;font-size:24px;font-weight:800}
 .dsum span{font-size:11.5px;color:var(--mute)}
@@ -572,7 +577,7 @@ function fbErr(e){ var c=(e&&e.code)||"";
   if(c.indexOf("weak-password")>-1) return "Mot de passe trop faible : 8 caractères minimum.";
   if(c.indexOf("requires-recent-login")>-1) return "Par sécurité, déconnectez-vous puis reconnectez-vous, et réessayez.";
   return "Une erreur est survenue. Réessayez. ("+(c||"inconnue")+")"; }
-function publicProfile(){ var u=S.user; return {prenom:u.prenom, age:age(u.birth), g:u.gender||"X", seek:u.seek||"all", gym:S.gym||"", gymName:S.gymName||gymOf(S.gym).name, gymCity:S.gymCity||gymOf(S.gym).city, it:u.intent||"both", sportOnly:!!u.sportOnly, sp:u.sports||[], cr:u.cr||{}, bio:u.bio||"", photo:u.photo||"", av:u.av||null, ts:Date.now()}; }
+function publicProfile(){ var u=S.user; return {prenom:u.prenom, age:age(u.birth), g:u.gender||"X", seek:u.seek||"all", gym:S.gym||"", gymName:S.gymName||gymOf(S.gym).name, gymCity:S.gymCity||gymOf(S.gym).city, it:u.intent||"both", sportOnly:!!u.sportOnly, sp:u.sports||[], cr:u.cr||{}, bio:u.bio||"", photo:u.photo||"", av:u.av||null, sAlert:u.sAlert!==false, ts:Date.now()}; }
 function pushProfile(){ if(!C.on||!me()||!S.user) return Promise.resolve();
   var pub=publicProfile(); if(!C.me){ pub.verified=false; pub.banned=false; pub.vstatus=S.vstatus||"pending"; try{ var am=localStorage.getItem("fmAmi"); if(am && am!==me() && /^[A-Za-z0-9]{10,40}$/.test(am)) pub.ref=am; }catch(e){} }
   return Promise.all([ C.db.collection("users").doc(me()).set(pub,{merge:true}),
@@ -581,7 +586,7 @@ function sha(s){ return crypto.subtle.digest("SHA-256", new TextEncoder().encode
 function claimGift(){ try{ if(!C.on||!S.user||!S.user.email) return; sha(S.user.email).then(function(h){ var ref=C.db.collection("preinscrits").doc(h);
   return ref.get().then(function(d){ if(!d.exists || d.data().claimed) return; return ref.update({claimed:true}).then(function(){ S.lifetime+=2; S.user.gift=true; save(); pushProfile().catch(function(){}); render(); toast("Cadeau de préinscription : +2 crédits offerts !"); }); }); }).catch(function(){}); }catch(e){} }
 function pushCredits(){ if(!C.on||!me()||!S.user) return; clearTimeout(C.pushTimer); var _u=me(); C.pushTimer=setTimeout(function(){ if(me()!==_u) return; C.db.collection("private").doc(_u).set({lifetime:S.lifetime, monthly:S.monthly},{merge:true}).catch(function(){}); }, 800); }
-function toPerson(d){ var x=d.data(); var gk=legacyGym(x.gym||""); addGym(gk, x.gymName, x.gymCity); return {id:d.id, n:x.prenom||"Membre", a:x.age||"", g:x.g||"X", gym:gk, it:x.it||"both", sportOnly:!!x.sportOnly, sp:x.sp||[], cr:x.cr||{}, bio:x.bio||"", selfie:!!x.selfie, d:{m:x.dm||"", p:x.dpts||0, tot:x.dTot||0, w:x.wTot||0, mt:x.mTot||0, best:x.dbest||0, ban:x.dban||0, ref:x.refN||0}, liked:!!C.inLikes[d.id], img:x.photo||avatarSVG(x.av||{s:1,h:"short",hc:0,bg:0,top:0}), real:true}; }
+function toPerson(d){ var x=d.data(); var gk=legacyGym(x.gym||""); addGym(gk, x.gymName, x.gymCity); return {id:d.id, n:x.prenom||"Membre", a:x.age||"", g:x.g||"X", gym:gk, it:x.it||"both", sportOnly:!!x.sportOnly, sp:x.sp||[], cr:x.cr||{}, bio:x.bio||"", selfie:!!x.selfie, d:{m:x.dm||"", p:x.dpts||0, tot:x.dTot||0, w:x.wTot||0, mt:x.mTot||0, best:x.dbest||0, ban:x.dban||0, ref:x.refN||0, life:x.dLife||0, pm:x.dPm||"", pp:x.dPp||0}, sAlert:x.sAlert!==false, liked:!!C.inLikes[d.id], img:x.photo||avatarSVG(x.av||{s:1,h:"short",hc:0,bg:0,top:0}), real:true}; }
 function isAdminUid(){ return C.on && me() && ADMIN_UIDS.indexOf(me())>-1; }
 function myStatus(){ if(!C.on) return "ok"; var m=C.me; if(!m) return S.vstatus||"ok"; if(m.banned) return "banned"; if(m.verified===false) return m.vstatus||"pending"; return "ok"; }
 function suspendedUntil(){ var u=C.on&&C.me?C.me.suspendedUntil:S.suspendedUntil; return u&&u>Date.now()?u:0; }
@@ -796,8 +801,24 @@ function dayNum(d){ d=d?new Date(d):new Date(); return Math.floor(Date.UTC(d.get
 function dParts(line,lv){ var a=String(line).split("|"); return {title:a[0], txt:a[{deb:1,int:2,av:3}[lv]||1]}; }
 function dSrc(){ return (C.on&&C.me)?C.me:(S.dfx||{}); }
 function dSt(){ var x=dSrc(), mk=monthKey(), cr=(S.user&&S.user.cr)||{};
-  return {p:x.dm===mk?(x.dpts||0):0, tot:x.dTot||0, w:x.wTot||0, mt:x.mTot||0, ser:(x.dlast===dayKey()||x.dlast===yKey())?(x.dser||0):0, best:x.dbest||0, last:x.dlast||"", wk:x.dwk||"", mo:x.dmo||"", ref:x.refN||0, ok:!!x.dok, ban:C.on?(x.dban||0):0, lv:x.dlv||cr.lv||"deb"}; }
+  return {p:x.dm===mk?(x.dpts||0):0, tot:x.dTot||0, w:x.wTot||0, mt:x.mTot||0, ser:(x.dN&&x.dN>=dayNum()-1)?(x.dser||0):((x.dlast===dayKey()||x.dlast===yKey())?(x.dser||0):0), best:x.dbest||0, last:x.dlast||"", wk:x.dwk||"", mo:x.dmo||"", ref:x.refN||0, ok:!!x.dok, ban:C.on?(x.dban||0):0, lv:x.dlv||cr.lv||"deb"}; }
 function dBadges(x){ return BADGES.filter(function(b){ return b.ok(x); }); }
+var LEVELS=[{n:"Débutant",min:0,r:"Vous commencez l'aventure"},{n:"Régulier",min:300,r:"Cadre photo bleu"},{n:"Confirmé",min:1000,r:"Cadre photo rose (et un accessoire d'avatar spécial bientôt)"},{n:"Athlète",min:2500,r:"1 Boost offert (dès l'arrivée du Boost)"},{n:"Élite",min:5000,r:"Cadre photo or et titre « Élite »"},{n:"Légende",min:10000,r:"1 Boost offert et badge « Légende »"}];
+function lvOf(pts){ var i=0; LEVELS.forEach(function(l,k){ if((pts||0)>=l.min) i=k; }); return i; }
+function frameCls(pts){ var i=lvOf(pts); return i>=4?"fr-gold":i>=2?"fr-rose":i>=1?"fr-blue":""; }
+function lvTitle(pts){ var i=lvOf(pts); return i>=5?"Légende":i>=4?"Élite":""; }
+function myLife(){ return dSrc().dLife||0; }
+function pLife(p){ return p.real?((p.d&&p.d.life)||0):dDemoPts(p.id)*12; }
+function prevMk(){ var d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); return monthKey(d); }
+function podium(gym){ var pm=prevMk(), now=Date.now(), L=[];
+  PEOPLE.forEach(function(p){ if(p.gym!==gym || S.blocked.indexOf(p.id)>-1) return; var pts=0;
+    if(p.real){ var d=p.d||{}; if(d.ban>now) return; pts=d.m===pm?(d.p||0):(d.pm===pm?(d.pp||0):0); } else if(demoOn()) pts=dDemoPts(p.id+"m");
+    if(pts>0) L.push({p:p, pts:pts}); });
+  if(gym===S.gym && S.user){ var x=dSrc(), mp=x.dm===pm?(x.dpts||0):(x.dPm===pm?(x.dPp||0):0); if(mp>0 && !(C.on&&(x.dban||0)>now)) L.push({me:true, pts:mp}); }
+  L.sort(function(a,b){ return b.pts-a.pts || (a.me?-1:b.me?1:0); }); return L.slice(0,3); }
+function medalOf(id){ var r=0, p=id==="me"?null:person(id); podium(p?p.gym:S.gym).forEach(function(x,i){ if((id==="me"&&x.me)||(x.p&&x.p.id===id)) r=i+1; }); return r; }
+var MEDN=["","d'or","d'argent","de bronze"];
+function medalTag(n){ return n?'<span class="tag tag-blue" style="gap:6px"><span class="md md'+n+'">'+n+'</span>Médaille '+MEDN[n]+' de '+MOIS[new Date(prevMk()+"-15").getMonth()]+'</span>':''; }
 function pBadgeSt(p){ var d=p.d||{}; return {tot:d.tot||0, w:d.w||0, mt:d.mt||0, best:d.best||0, ref:d.ref||0}; }
 function dWrite(p){ if(C.on&&me()&&C.me){ Object.keys(p).forEach(function(k){ C.me[k]=p[k]; }); return C.db.collection("users").doc(me()).set(p,{merge:true}); }
   S.dfx=S.dfx||{}; Object.keys(p).forEach(function(k){ S.dfx[k]=p[k]; }); save(); return Promise.resolve(); }
@@ -887,12 +908,21 @@ function vDefis(){
   var st=dSt(), R=dRank(), myR=0; R.forEach(function(r,i){ if(r.me) myR=i+1; });
   var h='<div class="scroll pad"><div class="section"><button class="link" data-a="tab" data-v="salle" style="margin-bottom:8px">‹ Retour à Ma salle</button><p class="kicker">Gratuit pour tous</p><p class="h1">Défis</p>'+
     '<div class="dsum"><div><b>'+st.p+'</b><span>points ce mois</span></div><div><b>'+(myR?myR+'<small style="font-size:13px">'+(myR===1?'er':'e')+'</small>':'–')+'</b><span>rang dans la salle</span></div><div><b>'+st.ser+'</b><span>jour'+(st.ser>1?'s':'')+' d\'affilée</span></div></div></div>';
-  h+='<div class="section"><p class="h3" style="margin:0 0 8px">Mon niveau</p><div class="chips">'+["deb","int","av"].map(function(k){ return '<button class="chip" data-a="dLevel" data-v="'+k+'" aria-pressed="'+(st.lv===k)+'">'+LVN[k]+'</button>'; }).join("")+'</div></div>';
+  var life=myLife(), li=lvOf(life), nx=LEVELS[li+1];
+  h+='<div class="section"><div class="panel"><div class="row between"><span class="kicker">Mon niveau</span><span class="tag tag-blue">'+life+' points au total</span></div>'+
+    '<p class="h2" style="margin:0">Niveau '+(li+1)+' · '+LEVELS[li].n+'</p>'+(nx?'<div class="bar"><i style="width:'+Math.min(100,Math.round((life-LEVELS[li].min)*100/(nx.min-LEVELS[li].min)))+'%"></i></div><p class="small" style="margin:0">Plus que <b>'+(nx.min-life)+' points</b> avant le niveau '+nx.n+'.</p>':'<p class="small" style="margin:0"><b>Niveau maximum atteint. Bravo !</b></p>')+
+    '<div class="lvg">'+LEVELS.map(function(l,i){ return '<div class="'+(i<=li?'on':'off')+'"><span>'+(i+1)+'. '+l.n+'<br><span style="padding:0;border:0;font-weight:500" class="muted">'+(l.min?l.min.toLocaleString("fr-FR")+' pts':'0 pt')+'</span></span><span>'+l.r+'</span></div>'; }).join("")+'</div>'+
+    '<p class="muted small" style="margin:0">Les points de niveau ne repartent jamais à zéro.</p></div></div>';
+  var POD=podium(S.gym);
+  if(POD.length) h+='<div class="section"><div class="row between"><p class="h3">Podium de '+MOIS[new Date(prevMk()+"-15").getMonth()]+'</p><span class="muted small">'+esc(gymOf(S.gym).name)+'</span></div><div class="panel" style="gap:0">'+
+    POD.map(function(r,i){ var p=r.p; return '<div class="rk"><span class="md md'+(i+1)+'">'+(i+1)+'</span><span class="ava"><img src="'+(r.me?myImg():p.img)+'" alt=""'+(!r.me&&hid(p)?' class="bl"':'')+'></span><span style="flex:1;min-width:0">'+(r.me?'<b>Vous</b>':esc(pName(p)))+'</span><b>'+r.pts+' pts</b></div>'; }).join("")+
+    '</div><p class="muted small">Les 3 premiers du mois gardent leur médaille sur leur profil pendant tout le mois suivant.</p></div>';
+  h+='<div class="section"><p class="h3" style="margin:0 0 8px">Difficulté des défis</p><div class="chips">'+["deb","int","av"].map(function(k){ return '<button class="chip" data-a="dLevel" data-v="'+k+'" aria-pressed="'+(st.lv===k)+'">'+LVN[k]+'</button>'; }).join("")+'</div></div>';
   h+='<div class="section">'+dCards()+'</div>';
   h+='<div class="section"><div class="row between"><p class="h3">Classement du mois</p><span class="muted small">'+esc(gymOf(S.gym).name)+'</span></div><div class="panel" style="gap:0">';
   if(!R.length) h+='<p class="muted small" style="margin:0">Personne n\'a encore de points ce mois-ci. Faites le défi du jour pour être le premier !</p>';
   R.slice(0,20).forEach(function(r,i){ var p=r.p;
-    h+='<div class="rk'+(i<3?' top':'')+(r.me?' me':'')+'"><span class="n">'+(i+1)+'</span><span class="ava"><img src="'+(r.me?myImg():p.img)+'" alt=""'+(!r.me&&hid(p)?' class="bl"':'')+'></span><span style="flex:1;min-width:0">'+(r.me?'<b>Vous</b>':esc(pName(p)))+'</span><b>'+r.pts+' pts</b></div>'; });
+    h+='<div class="rk'+(i<3?' top':'')+(r.me?' me':'')+'"><span class="n">'+(i+1)+'</span><span class="ava '+frameCls(r.me?myLife():pLife(p))+'"><img src="'+(r.me?myImg():p.img)+'" alt=""'+(!r.me&&hid(p)?' class="bl"':'')+'></span><span style="flex:1;min-width:0">'+(r.me?'<b>Vous</b>':esc(pName(p)))+'</span><b>'+r.pts+' pts</b></div>'; });
   if(myR>20) h+='<div class="rk me"><span class="n">'+myR+'</span><span class="ava"><img src="'+myImg()+'" alt=""></span><span style="flex:1"><b>Vous</b></span><b>'+st.p+' pts</b></div>';
   h+='</div><p class="muted small">Le classement repart à zéro le 1er de chaque mois.</p></div>';
   var got=dBadges(st).map(function(b){ return b.k; });
@@ -902,7 +932,8 @@ function vDefis(){
   return h+'<div style="height:20px"></div></div>'; }
 function dRulesHtml(){ return '<div class="stack small" style="gap:8px">'+[
    "Tous les défis fonctionnent sur la confiance : touchez « C'est fait » seulement si vous l'avez vraiment fait.",
-   "Défi du jour : +10 points. Défi de la semaine : +30 points. Défi du mois : +100 points. Les points servent au classement de votre salle et aux badges.",
+   "Défi du jour : +10 points. Défi de la semaine : +30 points. Défi du mois : +100 points. Chaque défi ne compte qu'une fois par jour, par semaine ou par mois : c'est vérifié par nos serveurs.",
+   "Les points servent au classement de votre salle, au podium du mois et à votre niveau (cadres photo, titres, Boost offerts).",
    "Défi du mois : pour le valider, publiez une vidéo du défi sur Instagram ou TikTok avec @fitandmeet, puis touchez « C'est fait ».",
    "Faites les exercices à votre rythme. En cas de douleur ou de problème de santé, arrêtez et demandez l'avis d'un médecin.",
    "Triche = perte des points du mois et suspension possible des défis."].map(function(t){ return '<div class="note">'+I.info+'<span>'+esc(t)+'</span></div>'; }).join("")+'</div>'; }
@@ -948,7 +979,8 @@ function startCloud(){
       if(x.blockedBy && x.blockedBy!==uid && S.blocked.indexOf(other)<0) S.blocked.push(other);
       var p=person(other), nm=p?pName(p):"Un membre";
       if(!C.first.matches){
-        if(!was) pushN("match","C'est un match avec "+nm+" !"+(x.opened?"":" Ouvrez la discussion avec 1 crédit."), other);
+        if(x.sess){}
+        else if(!was) pushN("match","C'est un match avec "+nm+" !"+(x.opened?"":" Ouvrez la discussion avec 1 crédit."), other);
         else if(!was.opened && x.opened && x.openedBy!==uid) pushN("match",nm+" a ouvert la discussion avec vous.", other);
       }
       var L=x.last; if(L && L.from!==uid && L.ts>(S.seenMsg[other]||0)){ S.seenMsg[other]=L.ts; if(!C.first.matches && UI.chatWith!==other) pushN("msg",nm+" : "+L.t, other); }
@@ -965,12 +997,13 @@ function startCommunity(){
     C.subs.push(C.db.collection("events_count").doc(k).onSnapshot(function(d){ C.evCount[k]=d.exists?(d.data().count||0):0; soon(); }, function(){})); });
   C.subs.push(C.db.collection("private").doc(uid).onSnapshot(function(d){ var x=d.exists?d.data():{}; C.priv={seances:x.seances||[], sGoal:x.sGoal||0, sRem:x.sRem}; soon(); }, function(e){ try{ console.error('fm-priv', e&&e.code); }catch(x){} }));
   C.subs.push(C.db.collection("gym_activity").where("m","==",monthKey()).limit(500).onSnapshot(function(s){ C.gymAct=s.docs.map(function(d){ return d.data(); }); soon(); }, function(e){ try{ console.error('fm-gymact', e&&e.code); }catch(x){} }));
+  C.subs.push(C.db.collection("sessions").where("gym","==",gym).limit(100).onSnapshot(function(s){ C.sess=s.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; }); soon(); }, function(e){ try{ console.error('fm-sess', e&&e.code); }catch(x){} }));
   C.subs.push(C.db.collection("events").onSnapshot(function(s){ C.events=s.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; }); soon(); }, function(e){ try{ console.error('fm-events', e&&e.code); }catch(x){} }));
   C.subs.push(C.db.collection("notifications").where("to","==",uid).onSnapshot(function(s){
-    s.docChanges().forEach(function(ch){ if(ch.type!=="added") return; var x=ch.doc.data(); pushN(x.type==="cheer"?"salle":"salle", x.t||"Nouvelle notification", "salle"); ch.doc.ref.delete().catch(function(){}); });
+    s.docChanges().forEach(function(ch){ if(ch.type!=="added") return; var x=ch.doc.data(); if(x.from && S.blocked.indexOf(x.from)>-1){ ch.doc.ref.delete().catch(function(){}); return; } pushN(x.type==="cheer"?"salle":"salle", x.t||"Nouvelle notification", "salle"); ch.doc.ref.delete().catch(function(){}); });
     save(); soon(); }, function(e){ try{ console.error('fm-notifs', e&&e.code); }catch(x){} }));
 }
-function stopCloud(){ clearTimeout(C.pushTimer); C.subs.forEach(function(u){ try{u();}catch(e){} }); C.subs=[]; if(C.chatUnsub){ C.chatUnsub(); C.chatUnsub=null; C.chatId=null; } C.started=false; C.users=[]; C.inLikes={}; C.matches={}; C.msgs={}; C.first={likes:true,matches:true}; C.me=null; C.posts=[]; C.myEv={}; C.evCount={}; C.events=[]; C.priv=null; C.gymAct=[]; C.selfieDoc=null; PEOPLE=FAKE.slice(); }
+function stopCloud(){ clearTimeout(C.pushTimer); C.subs.forEach(function(u){ try{u();}catch(e){} }); C.subs=[]; if(C.chatUnsub){ C.chatUnsub(); C.chatUnsub=null; C.chatId=null; } C.started=false; C.users=[]; C.inLikes={}; C.matches={}; C.msgs={}; C.first={likes:true,matches:true}; C.me=null; C.posts=[]; C.myEv={}; C.evCount={}; C.events=[]; C.priv=null; C.gymAct=[]; C.sess=[]; C.selfieDoc=null; PEOPLE=FAKE.slice(); }
 function ensureChat(){
   var id=UI.chatWith;
   if(!C.on || !id || !isReal(id)){ if(C.chatUnsub){ C.chatUnsub(); C.chatUnsub=null; C.chatId=null; } return; }
@@ -1283,6 +1316,30 @@ function evList(){
   var real=(C.events||[]).filter(function(e){ return (!e.gym||e.gym===S.gym) && e.at>Date.now()-3*3600000; }).sort(function(a,b){ return a.at-b.at; }).map(function(e){ var d=new Date(e.at);
     return {id:e.id, d:JOURS3[d.getDay()], n:String(d.getDate()), t:esc(e.t), w:esc((e.at-Date.now()>6*DAY?d.getDate()+" "+MOIS[d.getMonth()]+" · ":"")+d.getHours()+" h"+(d.getMinutes()?" "+pad2(d.getMinutes()):"")+(e.lieu?" · "+e.lieu:""))}; });
   if(!real.length && demoOn()) return EVENTS; return real; }
+function canSess(u){ return !!u && (u.sportOnly || (u.intent||u.it||"both")!=="amour"); }
+function hm(t){ var d=new Date(t); return d.getHours()+" h"+(d.getMinutes()?" "+pad2(d.getMinutes()):""); }
+function dayW(t){ return dayKey(t)===dayKey()?"aujourd'hui":"demain"; }
+function sessAll(){ if(C.on&&!demoOn()) return C.sess||[]; if(C.on) return (C.sess||[]).concat(sessDemo()); return sessDemo(); }
+function sessDemo(){ if(!S.sessD || !S.sessD.some(function(x){ return x.at>Date.now(); })){ var M=PEOPLE.filter(function(p){ return !p.real && p.gym===S.gym && (p.it!=="amour"); }), t=new Date(); t.setMinutes(0,0,0); var a=t.getTime()+3*3600000, b=new Date(t); b.setDate(b.getDate()+1); b.setHours(9);
+    S.sessD=[]; if(M[0]) S.sessD.push({id:M[0].id, from:M[0].id, prenom:M[0].n, t:"Séance jambes", at:a, status:"open", partner:"", pName:""}); if(M[1]) S.sessD.push({id:M[1].id, from:M[1].id, prenom:M[1].n, t:"Cardio et abdos", at:b.getTime(), status:"open", partner:"", pName:""}); }
+  return S.sessD; }
+function sessList(){ var now=Date.now(); return sessAll().filter(function(x){ return x.at>now && S.blocked.indexOf(x.from)<0 && S.reported.indexOf(x.from)<0; }).sort(function(a,b){ return a.at-b.at; }); }
+function isMe(id){ return id==="me" || (C.on && id===me()); }
+function mySess(){ var r=null; sessList().forEach(function(x){ if(isMe(x.from)) r=x; }); return r; }
+function sessCard(x){ var mine=isMe(x.from), p=mine?null:person(x.from), withMe=isMe(x.partner), img=mine?myImg():(p?p.img:avatarSVG({s:1,h:"short",hc:0,bg:0,top:0}));
+  var h='<div class="sess"><div class="row"><span class="ava"><img src="'+img+'" alt=""'+(!mine&&(!p||hid(p))?' class="bl"':'')+'></span><div style="flex:1;min-width:0"><b>'+(mine?'Vous':esc(x.prenom))+'</b><br><span class="muted small">'+dayW(x.at).charAt(0).toUpperCase()+dayW(x.at).slice(1)+' à '+hm(x.at)+'</span></div>'+
+    (x.status==="full"?'<span class="tag tag-ok">Complet</span>':'<span class="tag tag-blue">1 place</span>')+'</div><p style="margin:0;font-weight:800">'+esc(x.t)+'</p>';
+  if(mine) h+=(x.status==="full"?'<p class="small blue" style="margin:0">'+esc(x.pName||"Un membre")+' vient avec vous. La discussion est ouverte dans Messages.</p>':'<p class="muted small" style="margin:0">En attente d\'un partenaire. Les membres de votre salle ont été prévenus.</p>')+'<button class="link small" style="align-self:flex-start" data-a="sessCancel">Annuler ma séance</button>';
+  else if(withMe) h+='<p class="small blue" style="margin:0">Vous y allez ! La discussion avec '+esc(x.prenom)+' est ouverte.</p><div class="row" style="gap:10px"><button class="btn btn-blue mini" style="flex:1" data-a="sessChat" data-v="'+esc(x.from)+'">Écrire</button><button class="btn btn-ghost mini" style="flex:1" data-a="sessLeave" data-v="'+esc(x.from)+'">Je ne peux plus venir</button></div>';
+  else if(x.status!=="full") h+='<div class="row" style="gap:10px"><button class="btn btn-rose mini" style="flex:1" data-a="sessJoin" data-v="'+esc(x.from)+'">Je viens</button><button class="btn btn-ghost mini" data-a="sheet" data-v="report:'+esc(x.from)+'" aria-label="Signaler">'+I.flag.replace('<svg','<svg width="16" height="16"')+'</button></div>';
+  return h+'</div>'; }
+function sessSection(){ var u=S.user; if(!canSess(u)) return ""; var L=sessList(), my=mySess(), on=u.sAlert!==false;
+  return '<div class="section"><div class="row between"><p class="h3">Qui vient avec moi ?</p></div><div class="panel"><p class="small" style="margin:0">Proposez une séance aujourd\'hui ou demain. Le premier membre de votre salle qui répond « Je viens » prend la place.</p>'+
+    (my?'':'<button class="btn btn-rose" data-a="sessNew">Proposer une séance</button>')+
+    (L.length?L.map(sessCard).join(""):'<p class="muted small" style="margin:0">Aucune séance proposée pour l\'instant.</p>')+
+    '<div class="menu"><button data-a="sessAlert">'+I.bell+'<span style="flex:1">Alertes séances</span><span class="tag '+(on?'tag-ok':'tag-blue')+'">'+(on?'Activé':'Désactivé')+'</span></button></div></div></div>'; }
+function sessNotify(L, text){ L.forEach(function(p){ C.db.collection("notifications").add({to:p.id, from:me(), type:"sess", t:text, ts:Date.now()}).then(function(r){ pushSend({type:"notif", id:r.id}); }).catch(function(){}); }); }
+function sessTargets(skip){ return (C.users||[]).filter(function(p){ return p.gym===S.gym && (p.sportOnly||p.it!=="amour") && p.sAlert!==false && skip.indexOf(p.id)<0 && S.blocked.indexOf(p.id)<0 && S.reported.indexOf(p.id)<0; }).slice(0,80); }
 function vSalle(){
   try{ dMoisCheck(); sRemCheck(); }catch(e){}
   var g=gymOf(S.gym), u=S.user;
@@ -1293,7 +1350,7 @@ function vSalle(){
   h+='<div class="gym"><div class="row between"><span class="kicker" style="color:#fff">Ma salle</span>'+verifiedTag()+'</div>'+
      '<p class="name" style="margin:14px 0 4px">'+esc(g.name)+'</p><p style="margin:0;opacity:.85">'+esc(g.city)+' · '+(mates.length+1)+' membre'+(mates.length?'s':'')+' sur Fit&amp;Meet'+(demoOn()&&C.on?' (démo)':'')+'</p></div>';
   if(lk.length) h+='<div class="section"><button class="likes-cta" data-a="tab" data-v="likes"><div class="blurstack">'+lk.slice(0,3).map(function(p){return '<span><img src="'+p.img+'" alt=""></span>';}).join("")+'</div><div style="flex:1"><b>'+lk.length+' personne'+(lk.length>1?'s vous ont':' vous a')+' liké</b><br><span class="small muted">Découvrez qui avec 1 crédit</span></div>'+I.back.replace('<svg','<svg width="18" height="18" style="transform:rotate(180deg)"')+'</button></div>';
-  h+='<div class="section">'+sCard()+'</div><div class="section">'+gCard()+'</div>';
+  h+='<div class="section">'+sCard()+'</div>'+sessSection()+'<div class="section">'+gCard()+'</div>';
   h+='<div class="section"><div class="row between"><p class="h3">Défis</p><button class="link small" data-a="tab" data-v="defis">Classement et badges</button></div>'+dCards()+'</div>';
   var EVL=evList();
   h+='<div class="section"><p class="h3">Événements Fit&amp;Meet</p><div class="panel">'+(EVL.length?'':'<p class="muted small" style="margin:0">Aucun événement prévu pour l\'instant. Vous serez prévenu dès qu\'il y en a un.</p>')+EVL.map(function(e){ var k=(S.gym||"g1")+"_"+e.id, on=C.on?!!C.myEv[k]:!!S.events[e.id], n=C.on?(C.evCount[k]||0):(on?1:0);
@@ -1473,7 +1530,7 @@ function vSelfie(){
 }
 function vProfil(){
   var u=S.user, g=gymOf(S.gym), mo=S.monthly.m===monthKey()?S.monthly.left:0;
-  return '<div class="scroll pad"><div class="section"><div class="me-head"><div class="ph"><img src="'+myImg()+'" alt="Ma photo"></div><div class="stack" style="gap:6px"><p class="h1" style="font-size:26px">'+esc(u.prenom)+(u.birth?' <span style="font-weight:500;font-style:normal">'+age(u.birth)+'</span>':'')+'</p>'+'<span class="row" style="gap:6px;flex-wrap:wrap">'+myVerifTag()+(selfieSt()==="ok"?selfieTag():'')+'</span><span class="muted small">'+esc(g.name)+' · '+esc(g.city)+'</span>'+(u.nom?'<span class="muted small">'+I.lock.replace('<svg','<svg width="12" height="12" style="vertical-align:-1px"')+' Nom privé : '+esc(u.nom)+'</span>':'')+'</div></div>'+
+  return '<div class="scroll pad"><div class="section"><div class="me-head"><div class="ph '+frameCls(myLife())+'"><img src="'+myImg()+'" alt="Ma photo"></div><div class="stack" style="gap:6px"><p class="h1" style="font-size:26px">'+esc(u.prenom)+(u.birth?' <span style="font-weight:500;font-style:normal">'+age(u.birth)+'</span>':'')+'</p>'+'<span class="row" style="gap:6px;flex-wrap:wrap">'+myVerifTag()+(selfieSt()==="ok"?selfieTag():'')+(lvTitle(myLife())?'<span class="tag tag-rose">'+lvTitle(myLife())+'</span>':'')+medalTag(medalOf("me"))+'</span><span class="muted small">'+esc(g.name)+' · '+esc(g.city)+'</span>'+(u.nom?'<span class="muted small">'+I.lock.replace('<svg','<svg width="12" height="12" style="vertical-align:-1px"')+' Nom privé : '+esc(u.nom)+'</span>':'')+'</div></div>'+
     (u.bio?'<p style="margin:0">'+esc(u.bio)+'</p>':'')+'<div class="chips">'+intentTag(u.intent)+(u.sports||[]).map(function(s){return '<span class="tag tag-blue">'+esc(s)+'</span>';}).join("")+'</div></div>'+
     '<div class="wallet"><div class="row between"><span class="h3">Mes crédits</span><span class="small muted">1 crédit = 1 discussion illimitée</span></div><span class="num">'+credits()+'</span>'+
     '<div class="wrow"><span>Crédits à vie (offerts et achetés)</span><b>'+S.lifetime+'</b></div>'+
@@ -1529,8 +1586,9 @@ function vSheet(){
       '<button class="btn btn-rose" data-a="openPaid" data-v="'+q.id+'">Ouvrir · 1 crédit</button><button class="btn btn-ghost" data-a="closeSheet">Annuler</button>';
   } else if(s.indexOf("person:")===0){
     var r=person(s.slice(7)), gg=gymOf(r.gym);
-    h='<div class="profile-photo">'+pImg(r)+'</div>'+(hid(r)?'<p class="muted small" style="margin:0;text-align:center">Membre de votre salle : photo et prénom dévoilés à l\'ouverture de la discussion.</p>':'')+
-      '<div class="row" style="flex-wrap:wrap;gap:6px">'+verifiedTag()+(r.selfie?selfieTag():'')+demoTag(r)+'</div><p class="h1" style="font-size:28px">'+esc(pName(r))+' <span style="font-weight:500;font-style:normal">'+r.a+'</span></p>'+
+    var rl=pLife(r), rmd=medalOf(r.id);
+    h='<div class="profile-photo '+frameCls(rl)+'">'+pImg(r)+'</div>'+(hid(r)?'<p class="muted small" style="margin:0;text-align:center">Membre de votre salle : photo et prénom dévoilés à l\'ouverture de la discussion.</p>':'')+
+      '<div class="row" style="flex-wrap:wrap;gap:6px">'+verifiedTag()+(r.selfie?selfieTag():'')+demoTag(r)+(lvTitle(rl)?'<span class="tag tag-rose">'+I.medal.replace('<svg','<svg width="12" height="12"')+' '+lvTitle(rl)+'</span>':'')+medalTag(rmd)+'</div><p class="h1" style="font-size:28px">'+esc(pName(r))+' <span style="font-weight:500;font-style:normal">'+r.a+'</span></p>'+
       '<p class="muted" style="margin:0">'+esc(gg.name)+' · '+esc(gg.city)+'</p>'+
       '<div class="affbox">'+heartSVG(aff(r),78)+'<div class="stack small" style="gap:4px;flex:1"><b>Votre affinité</b>'+(affReasons(r).length?affReasons(r).map(function(t){ return '<span>💞 '+esc(t)+'</span>'; }).join(""):'<span class="muted">Complétez vos critères pour voir vos points communs.</span>')+'</div></div>'+
       '<p style="margin:0">'+esc(r.bio)+'</p>'+
@@ -1567,6 +1625,13 @@ function vSheet(){
       '<p class="h3" style="margin:6px 0 0">Quel jour ?</p><div class="chips">'+jours.map(function(j){ return '<button class="chip sm" data-a="rdvD" data-v="'+esc(j)+'" aria-pressed="'+(rd===j)+'">'+esc(j)+'</button>'; }).join("")+'</div>'+
       '<p class="h3" style="margin:6px 0 0">À quelle heure ?</p><div class="chips">'+["7 h","9 h","12 h","14 h","18 h","19 h","20 h"].map(function(j){ return '<button class="chip sm" data-a="rdvH" data-v="'+j+'" aria-pressed="'+(rh===j)+'">'+j+'</button>'; }).join("")+'</div>'+
       '<button class="btn btn-rose" data-a="rdvDo" data-v="'+esc(rid)+'">Préparer le message</button><button class="btn btn-ghost" data-a="closeSheet">Annuler</button>';
+  } else if(s==="sess"){
+    var sd=UI.sessDay||"t";
+    h='<p class="h2">Qui vient avec moi ?</p><div class="field"><label for="sst">Votre séance</label><input class="input" id="sst" maxlength="60" placeholder="Ex. : Séance pecs"></div>'+
+      '<div class="seg" role="group" aria-label="Jour"><button data-a="sessDay" data-v="t" aria-pressed="'+(sd==="t")+'">Aujourd\'hui</button><button data-a="sessDay" data-v="d" aria-pressed="'+(sd==="d")+'">Demain</button></div>'+
+      '<div class="field"><label for="ssh">Heure</label><input class="input" id="ssh" type="time" value="'+(UI.sessH||"18:00")+'"></div>'+
+      '<div class="note">'+I.info+'<span>Votre prénom sera visible par les membres de votre salle. Votre photo reste floutée. Le premier qui répond prend la place et une discussion gratuite s\'ouvre entre vous.</span></div>'+
+      '<button class="btn btn-rose" data-a="sessPub">Publier</button><button class="btn btn-ghost" data-a="closeSheet">Annuler</button>';
   } else if(s==="invite"){
     var lk=location.origin+location.pathname+"?ami="+me(), rn=(C.me&&C.me.refN)||0;
     h='<p class="h2">Ramène un ami</p><p class="muted" style="margin:0">Envoyez votre lien à un ami sportif. Quand il s\'inscrit avec ce lien et que son adhésion est validée, vous gagnez <b>50 points</b> pour le classement de votre salle.</p>'+
@@ -1579,7 +1644,7 @@ function vSheet(){
       '<label class="check"><input type="checkbox" id="drc"><span>J\'ai compris</span></label><button class="btn btn-rose" data-a="dRulesOk">Continuer</button><button class="btn btn-ghost" data-a="closeSheet">Annuler</button>');
   } else if(s.indexOf("adDpts:")===0){
     var du=null; (AD.users||[]).forEach(function(x){ if(x.id===s.slice(7)) du=x; });
-    h='<p class="h2">Retirer les points du mois ?</p><p class="muted" style="margin:0">'+esc(du?du.prenom:"Ce membre")+' perd ses '+(du&&du.dm===monthKey()?du.dpts||0:0)+' points de défis de ce mois. Il est prévenu par une notification.</p>'+
+    h='<p class="h2">Retirer les points du mois ?</p><p class="muted" style="margin:0">'+esc(du?du.prenom:"Ce membre")+' perd ses '+(du&&du.dm===monthKey()?du.dpts||0:0)+' points de défis de ce mois (retirés aussi de son niveau). Il est prévenu par une notification.</p>'+
       '<button class="btn btn-rose" data-a="adDptsDo" data-v="'+esc(s.slice(7))+'">Retirer les points</button><button class="btn btn-ghost" data-a="closeSheet">Annuler</button>';
   } else if(s.indexOf("adDban:")===0){
     var bu=s.slice(7);
@@ -1773,6 +1838,38 @@ var actions={
   tab:function(v){ S.tab=v; UI.chatWith=null; save(); render(); },
   sheet:function(v){ UI.sheet=v; render(); },
   closeSheet:function(){ UI.sheet=null; render(); },
+  sessNew:function(){ if(C.on && !needVerified()) return; if(mySess()){ toast("Vous avez déjà une séance proposée."); return; } UI.sessDay="t"; UI.sheet="sess"; render(); },
+  sessDay:function(v){ var t=document.getElementById("sst"), hh=document.getElementById("ssh"); UI.sessT=t?t.value:""; UI.sessH=hh?hh.value:""; UI.sessDay=v; render(); var t2=document.getElementById("sst"); if(t2) t2.value=UI.sessT||""; },
+  sessPub:function(){ var t=(document.getElementById("sst")||{}).value||"", hh=(document.getElementById("ssh")||{}).value||""; t=t.trim().replace(/\s+/g," ");
+    if(t.length<2){ toast("Écrivez votre séance, par exemple « Séance pecs »."); return; } if(!/^\d\d:\d\d$/.test(hh)){ toast("Choisissez l'heure."); return; }
+    var d=new Date(); if(UI.sessDay==="d") d.setDate(d.getDate()+1); d.setHours(+hh.slice(0,2), +hh.slice(3), 0, 0); var at=d.getTime();
+    if(at<=Date.now()+5*60000){ toast("Choisissez une heure plus tard."); return; }
+    var txt=(S.user.prenom||"Un membre")+" propose : "+t+", "+dayW(at)+" à "+hm(at)+". Qui vient ?";
+    UI.sheet=null; UI.sessT=""; UI.sessH="";
+    if(C.on){ var ref=C.db.collection("sessions").doc(me());
+      ref.delete().catch(function(){}).then(function(){ return ref.set({from:me(), prenom:S.user.prenom||"", gym:S.gym, t:t.slice(0,60), at:at, ts:Date.now(), status:"open", partner:"", pName:""}); })
+        .then(function(){ sessNotify(sessTargets([me()]), txt); toast("Séance publiée. Les membres de votre salle sont prévenus."); }).catch(function(e){ toast(fbErr(e)); });
+    } else { sessDemo().push({id:"me", from:"me", prenom:S.user.prenom, t:t.slice(0,60), at:at, status:"open", partner:"", pName:""}); save(); toast("Séance publiée. Les membres de votre salle sont prévenus."); }
+    render(); },
+  sessJoin:function(v){ if(C.on && !needVerified()) return; if(!canSess(S.user)){ toast("Réservé aux membres qui cherchent un partenaire d'entraînement."); return; }
+    var x=null; sessList().forEach(function(y){ if(y.from===v) x=y; }); if(!x){ toast("Cette séance n'est plus disponible."); return; } if(x.status==="full"){ toast("Trop tard : quelqu'un a déjà pris la place."); return; }
+    var go=function(){ if(S.opened.indexOf(v)<0) S.opened.push(v); if(S.matches.indexOf(v)<0) S.matches.push(v); S.swiped[v]="like"; S.chats[v]=S.chats[v]||[]; save(); toast("C'est noté ! "+x.prenom+" est prévenu(e). La discussion est ouverte."); render(); };
+    if(isReal(v) && C.on){ var uid=me();
+      C.db.collection("sessions").doc(v).update({status:"full", partner:uid, pName:S.user.prenom||""}).then(function(){
+        return C.db.collection("matches").doc(pid(uid,v)).set({users:[uid,v].sort(), opened:true, openedBy:uid, sess:true, ts:Date.now()},{merge:true}); })
+        .then(function(){ sessNotify([{id:v}], (S.user.prenom||"Un membre")+" vient avec vous "+dayW(x.at)+" à "+hm(x.at)+" ("+x.t+"). La discussion est ouverte dans Messages."); go(); })
+        .catch(function(e){ toast(e&&e.code==="permission-denied"?"Trop tard : quelqu'un a déjà pris la place.":fbErr(e)); });
+    } else { x.status="full"; x.partner="me"; x.pName=S.user.prenom; go(); } },
+  sessLeave:function(v){ var x=null; sessList().forEach(function(y){ if(y.from===v) x=y; }); if(!x) return;
+    if(isReal(v) && C.on){ C.db.collection("sessions").doc(v).update({status:"open", partner:"", pName:""}).then(function(){
+        sessNotify([{id:v}], (S.user.prenom||"Votre partenaire")+" ne peut plus venir à votre séance de "+hm(x.at)+". La place est de nouveau libre.");
+        sessNotify(sessTargets([me(), v]), "Une place s'est libérée : "+x.prenom+" propose : "+x.t+", "+dayW(x.at)+" à "+hm(x.at)+". Qui vient ?"); toast("C'est noté. "+x.prenom+" est prévenu(e)."); render(); }).catch(function(e){ toast(fbErr(e)); });
+    } else { x.status="open"; x.partner=""; x.pName=""; save(); render(); toast("C'est noté. "+x.prenom+" est prévenu(e)."); } },
+  sessCancel:function(){ var x=mySess(); if(!x) return;
+    if(C.on){ C.db.collection("sessions").doc(me()).delete().then(function(){ if(x.partner) sessNotify([{id:x.partner}], (S.user.prenom||"Votre partenaire")+" a annulé la séance de "+dayW(x.at)+" à "+hm(x.at)+"."); toast("Séance annulée."); }).catch(function(e){ toast(fbErr(e)); });
+    } else { S.sessD=sessDemo().filter(function(y){ return y!==x; }); save(); toast("Séance annulée."); render(); } },
+  sessChat:function(v){ UI.chatWith=v; S.tab="messages"; save(); render(); },
+  sessAlert:function(){ S.user.sAlert=S.user.sAlert===false; save(); if(C.on&&me()) C.db.collection("users").doc(me()).set({sAlert:S.user.sAlert},{merge:true}).catch(function(){}); render(); toast(S.user.sAlert?"Alertes séances activées.":"Alertes séances désactivées."); },
   closeSheetBg:function(v,el,ev){ if(ev.target===el){ UI.sheet=null; render(); } },
   buy:function(v){ S.lifetime+=parseInt(v,10); save(); UI.sheet=null; render(); toast("+"+v+" crédits ajoutés (achat simulé, phase de test)"); },
   sToggle:function(k){ if(!/^\d{4}-\d\d-\d\d$/.test(k||"")) return; var t=dayTs(k); if(t>Date.now()+DAY/2 || t<Date.now()-8*DAY){ toast("Vous pouvez noter aujourd'hui et les 7 derniers jours."); return; }
@@ -1796,17 +1893,18 @@ var actions={
     (navigator.clipboard?navigator.clipboard.writeText(lk):Promise.reject()).then(function(){ toast("Lien copié. Collez-le dans un message à votre ami."); }).catch(function(){ toast("Copiez ce lien : "+lk); }); },
   adRefPay:function(v){ var db=C.db; db.collection("users").doc(v).get().then(function(u){ var x=u.exists?u.data():null; if(!x||!x.ref||x.refPaid||x.ref===v) return;
       var rref=db.collection("users").doc(x.ref); return rref.get().then(function(r){ if(!r.exists) return; var rd=r.data(), mk=monthKey(), b=db.batch();
-        b.set(rref,{dm:mk, dpts:(rd.dm===mk?(rd.dpts||0):0)+50, refN:(rd.refN||0)+1},{merge:true}); b.set(db.collection("users").doc(v),{refPaid:true},{merge:true});
-        return b.commit().then(function(){ adNotify(x.ref,"Votre ami(e) "+(x.prenom||"")+" a rejoint Fit&Meet grâce à vous : +50 points pour le classement de votre salle !"); }); }); }).catch(function(e){ try{ console.error("fm-ref", e&&e.code); }catch(z){} }); },
+        var rp={dm:mk, dpts:(rd.dm===mk?(rd.dpts||0):0)+50, dLife:(rd.dLife||0)+50, refN:(rd.refN||0)+1}; if(rd.dm!==mk){ rp.dPm=rd.dm||""; rp.dPp=rd.dpts||0; } b.set(rref,rp,{merge:true}); b.set(db.collection("users").doc(v),{refPaid:true},{merge:true});
+        return b.commit().then(function(){ adNotify(x.ref,"Votre ami(e) "+(x.prenom||"")+" a rejoint Fit&Meet grâce à vous : +50 points pour le classement de votre salle et pour votre niveau !"); }); }); }).catch(function(e){ try{ console.error("fm-ref", e&&e.code); }catch(z){} }); },
   dLevel:function(v){ if(!LVN[v]) return; dWrite({dlv:v}).catch(function(e){ toast(fbErr(e)); }); render(); toast("Niveau "+LVN[v]+" : vos défis du jour et de la semaine sont adaptés."); },
   dDone:function(k){ if(dBlocked()) return; var st=dSt();
     if(!st.ok){ UI.dPending="dDone:"+k; UI.sheet="dRules"; render(); return; }
-    var base=dSrc(), mk=monthKey(), p0=base.dm===mk?(base.dpts||0):0, patch={dm:mk}, pts=DPTS[k]||DPTS.s, before=dBadges(st).length;
-    if(k==="j"){ var t=dayKey(); if(st.last===t) return; var ser=(base.dlast===yKey()?(base.dser||0):0)+1; patch.dpts=p0+pts; patch.dTot=(base.dTot||0)+1; patch.dlast=t; patch.dser=ser; patch.dbest=Math.max(base.dbest||0,ser); }
-    else if(k==="m"){ if(st.mo===mk) return; patch.dpts=p0+pts; patch.mTot=(base.mTot||0)+1; patch.dmo=mk; }
-    else { var w=weekKey(); if(st.wk===w) return; patch.dpts=p0+pts; patch.wTot=(base.wTot||0)+1; patch.dwk=w; }
+    var base=dSrc(), mk=monthKey(), same=base.dm===mk, pts=DPTS[k]||DPTS.s, before=dBadges(st).length, lv0=lvOf(base.dLife||0), dn=dayNum();
+    var patch={dm:mk, dpts:(same?(base.dpts||0):0)+pts, dLife:(base.dLife||0)+pts}; if(!same){ patch.dPm=base.dm||""; patch.dPp=base.dpts||0; }
+    if(k==="j"){ if(st.last===dayKey() || (base.dN||0)>=dn) return; var ser=(base.dN===dn-1)?(base.dser||0)+1:1; patch.dTot=(base.dTot||0)+1; patch.dlast=dayKey(); patch.dN=dn; patch.dser=ser; patch.dbest=Math.max(base.dbest||0,ser); }
+    else if(k==="m"){ if(st.mo===mk) return; patch.mTot=(base.mTot||0)+1; patch.dmo=mk; }
+    else { var wn=Math.floor((dn+3)/7); if(st.wk===weekKey() || (base.wN||0)>=wn) return; patch.wTot=(base.wTot||0)+1; patch.dwk=weekKey(); patch.wN=wn; }
     dWrite(patch).catch(function(e){ toast(fbErr(e)); });
-    var nb=dBadges(dSt()); render(); toast(nb.length>before?"Nouveau badge : « "+nb[nb.length-1].t+" » ! +"+pts+" points":"Bravo ! +"+pts+" points"); },
+    var nb=dBadges(dSt()), lv1=lvOf(patch.dLife); render(); if(lv1>lv0){ toast("Nouveau niveau : "+LEVELS[lv1].n+" ! "+LEVELS[lv1].r); return; } toast(nb.length>before?"Nouveau badge : « "+nb[nb.length-1].t+" » ! +"+pts+" points":"Bravo ! +"+pts+" points"); },
   dRulesOk:function(){ var c=document.getElementById("drc"); if(!c||!c.checked){ toast("Cochez « J'ai compris » pour continuer."); return; }
     UI.sheet=null; var p=UI.dPending; UI.dPending=null;
     dWrite({dok:true}).then(function(){ if(p){ var a=p.split(":"); actions[a[0]](a.slice(1).join(":")); } else render(); }).catch(function(e){ toast(fbErr(e)); render(); }); },
@@ -1819,7 +1917,8 @@ var actions={
     C.db.collection("events").add({t:t.slice(0,120), lieu:l.slice(0,120), at:at, gym:g, gymName:g?gymOf(g).name:"", ts:Date.now()}).then(function(){ AD.f={}; render(); toast("Événement publié."); }).catch(function(e){ toast(fbErr(e)); }); },
   adDelEvent:function(v){ C.db.collection("events").doc(v).delete().then(function(){ toast("Événement supprimé."); }).catch(function(e){ toast(fbErr(e)); }); },
   adDpts:function(v){ UI.sheet="adDpts:"+v; render(); },
-  adDptsDo:function(v){ C.db.collection("users").doc(v).set({dpts:0},{merge:true}).then(function(){ (AD.users||[]).forEach(function(u){ if(u.id===v) u.dpts=0; });
+  adDptsDo:function(v){ var du=null; (AD.users||[]).forEach(function(u){ if(u.id===v) du=u; }); var mp=du&&du.dm===monthKey()?(du.dpts||0):0, nl=Math.max(0,((du&&du.dLife)||0)-mp);
+    C.db.collection("users").doc(v).set({dpts:0, dLife:nl},{merge:true}).then(function(){ (AD.users||[]).forEach(function(u){ if(u.id===v){ u.dpts=0; u.dLife=nl; } });
     adNotify(v,"Vos points de défis de ce mois ont été retirés : les règles des défis n'ont pas été respectées."); UI.sheet=null; render(); toast("Points retirés. Le membre est prévenu."); }).catch(function(e){ toast(fbErr(e)); }); },
   adDban:function(v){ UI.sheet="adDban:"+v; render(); },
   adDbanDo:function(v){ var id=v.split("|")[0], n=parseInt(v.split("|")[1],10), t=n?Date.now()+n*DAY:9e15;
@@ -1921,6 +2020,8 @@ var actions={
       Object.keys(C.myEv||{}).forEach(function(k){ jobs.push(C.db.collection("event_participants").doc(k+"_"+uid).delete()); jobs.push(C.db.collection("events_count").doc(k).set({count:FV.increment(-1)},{merge:true})); });
       jobs.push(C.db.collection("verifications").doc(uid).delete());
       jobs.push(C.db.collection("selfies").doc(uid).delete());
+      jobs.push(C.db.collection("sessions").doc(uid).delete());
+      jobs.push(C.db.collection("sessions").where("partner","==",uid).get().then(function(s){ return Promise.all(s.docs.map(function(d){ return d.ref.update({status:"open", partner:"", pName:""}); })); }));
       jobs.push(C.db.collection("posts").where("from","==",uid).get().then(function(s){ return Promise.all(s.docs.map(function(d){ return d.ref.delete(); })); }));
       Promise.all(jobs.map(function(j){ return j.catch(function(){}); })).then(function(){ return Promise.all([C.db.collection("users").doc(uid).delete(), C.db.collection("private").doc(uid).delete()]); }).catch(function(){}).then(function(){
         var u=C.auth.currentUser; return u ? u.delete().catch(function(){ return C.auth.signOut(); }) : null; }).then(function(){

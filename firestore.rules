@@ -7,6 +7,46 @@ service cloud.firestore {
     function me() { return /databases/$(database)/documents/users/$(uid()); }
     function okMember() { return !exists(me()) || (get(me()).data.get('banned', false) == false && get(me()).data.get('verified', true) == true
                                                     && get(me()).data.get('suspendedUntil', 0) < request.time.toMillis()); }
+    function mkey(t) { return string(t.year()) + (t.month() < 10 ? '-0' : '-') + string(t.month()); }
+    function dPts(o, n, a) {
+      return n.get('dLife', 0) == o.get('dLife', 0) + a
+        && (n.get('dm', '') == o.get('dm', '')
+            ? (n.get('dpts', 0) == o.get('dpts', 0) + a && n.get('dPm', '') == o.get('dPm', '') && n.get('dPp', 0) == o.get('dPp', 0))
+            : (n.get('dpts', 0) == a && n.get('dPm', '') == o.get('dm', '') && n.get('dPp', 0) == o.get('dpts', 0)));
+    }
+    function dDay(o, n, ks, u1, u2) {
+      return ks.hasOnly(['dpts', 'dm', 'dLife', 'dPm', 'dPp', 'dTot', 'dser', 'dbest', 'dlast', 'dN'])
+        && n.get('dN', 0) is int && n.get('dN', 0) > o.get('dN', 0) && n.get('dN', 0) >= u1 && n.get('dN', 0) <= u2
+        && n.get('dTot', 0) == o.get('dTot', 0) + 1
+        && n.get('dser', 0) == (n.get('dN', 0) == o.get('dN', 0) + 1 ? o.get('dser', 0) + 1 : 1)
+        && n.get('dbest', 0) == (n.get('dser', 0) > o.get('dbest', 0) ? n.get('dser', 0) : o.get('dbest', 0))
+        && dPts(o, n, 10);
+    }
+    function dWeek(o, n, ks, u1, u2) {
+      return ks.hasOnly(['dpts', 'dm', 'dLife', 'dPm', 'dPp', 'wTot', 'dwk', 'wN'])
+        && n.get('wN', 0) is int && n.get('wN', 0) > o.get('wN', 0)
+        && n.get('wN', 0) >= math.floor((u1 + 3) / 7) && n.get('wN', 0) <= math.floor((u2 + 3) / 7)
+        && n.get('wTot', 0) == o.get('wTot', 0) + 1
+        && dPts(o, n, 30);
+    }
+    function dMonth(o, n, ks) {
+      return ks.hasOnly(['dpts', 'dm', 'dLife', 'dPm', 'dPp', 'mTot', 'dmo'])
+        && n.get('dmo', '') == n.get('dm', '') && n.get('dmo', '') != o.get('dmo', '')
+        && n.get('mTot', 0) == o.get('mTot', 0) + 1
+        && dPts(o, n, 100);
+    }
+    function dDo() {
+      let o = resource.data;
+      let n = request.resource.data;
+      let ks = n.diff(o).affectedKeys();
+      let t2 = request.time + duration.value(2, 'h');
+      let u1 = math.floor(request.time.toMillis() / 86400000);
+      let u2 = math.floor(t2.toMillis() / 86400000);
+      return o.get('dban', 0) < request.time.toMillis()
+        && (n.get('dm', '') == mkey(request.time) || n.get('dm', '') == mkey(t2))
+        && (dDay(o, n, ks, u1, u2) || dWeek(o, n, ks, u1, u2) || dMonth(o, n, ks));
+    }
+    function canSess(d) { return d.get('it', 'both') in ['sport', 'both'] || d.get('sportOnly', false) == true; }
     function notBanned() { return !exists(me()) || get(me()).data.get('banned', false) == false; }
 
     match /users/{userId} {
@@ -17,13 +57,14 @@ service cloud.firestore {
                     && request.resource.data.get('subEnd', 0) == 0 && request.resource.data.get('vAt', 0) == 0
                     && request.resource.data.get('dpts', 0) == 0 && request.resource.data.get('dban', 0) == 0
                     && request.resource.data.get('mTot', 0) == 0 && request.resource.data.get('refN', 0) == 0
-                    && request.resource.data.get('refPaid', false) == false;
+                    && request.resource.data.get('refPaid', false) == false
+                    && request.resource.data.get('dLife', 0) == 0 && request.resource.data.get('dTot', 0) == 0
+                    && request.resource.data.get('wTot', 0) == 0 && request.resource.data.get('dPp', 0) == 0;
       allow update: if (signed() && uid() == userId
                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil', 'subEnd', 'vAt', 'dban', 'ref', 'refN', 'refPaid'])
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['selfie']) || request.resource.data.selfie == false)
-                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dpts', 'dm', 'dTot', 'wTot', 'mTot', 'dser', 'dbest', 'dlast', 'dwk', 'dmo'])
-                        || (resource.data.get('dban', 0) < request.time.toMillis() && request.resource.data.get('dpts', 0) is int
-                            && request.resource.data.get('dpts', 0) <= (request.resource.data.get('dm', '') == resource.data.get('dm', '') ? resource.data.get('dpts', 0) : 0) + 100)))
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dpts', 'dm', 'dTot', 'wTot', 'mTot', 'dser', 'dbest', 'dlast', 'dwk', 'dmo', 'dN', 'wN', 'dLife', 'dPm', 'dPp'])
+                        || dDo()))
                     || (signed() && uid() == userId
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['strikes', 'suspendedUntil'])
                     && request.resource.data.get('strikes', 0) == resource.data.get('strikes', 0) + 1
@@ -76,6 +117,27 @@ service cloud.firestore {
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'u', 'name', 'city'])
                     && (request.resource.data.n == resource.data.n + 1 || request.resource.data.n == resource.data.n - 1)
                     && request.resource.data.u >= resource.data.u - 1 && request.resource.data.u <= resource.data.u + 1;
+    }
+    match /sessions/{sid} {
+      function sme() { return get(me()).data; }
+      allow read: if signed();
+      allow create: if signed() && okMember() && sid == uid() && request.resource.data.from == uid()
+                    && request.resource.data.keys().hasOnly(['from', 'prenom', 'gym', 't', 'at', 'ts', 'status', 'partner', 'pName'])
+                    && request.resource.data.status == 'open' && request.resource.data.partner == '' && request.resource.data.pName == ''
+                    && request.resource.data.t is string && request.resource.data.t.size() >= 2 && request.resource.data.t.size() <= 60
+                    && request.resource.data.prenom == sme().get('prenom', '')
+                    && request.resource.data.at is int && request.resource.data.at > request.time.toMillis()
+                    && request.resource.data.at < request.time.toMillis() + 172800000
+                    && request.resource.data.gym == sme().get('gym', '') && canSess(sme());
+      allow update: if signed() && okMember()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'partner', 'pName'])
+                    && ((resource.data.status == 'open' && resource.data.from != uid() && resource.data.at > request.time.toMillis()
+                         && request.resource.data.status == 'full' && request.resource.data.partner == uid()
+                         && request.resource.data.pName == sme().get('prenom', '')
+                         && resource.data.gym == sme().get('gym', '') && canSess(sme()))
+                     || (resource.data.partner == uid() && request.resource.data.status == 'open'
+                         && request.resource.data.partner == '' && request.resource.data.pName == ''));
+      allow delete: if (signed() && sid == uid()) || isAdmin();
     }
     match /events/{eId} {
       allow read: if signed();
