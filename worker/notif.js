@@ -191,8 +191,28 @@ async function remindLove(env, only) {
   return n;
 }
 
+// 6. Ange gardien : 2 heures après le début du 1er rendez-vous, « Tout va bien ? » (vérifié toutes les heures).
+async function angel(env, only) {
+  const tok = await googleToken(env), now = Date.now(); let n = 0;
+  const rows = await query(tok, { from: [{ collectionId: "private" }], where: { compositeFilter: { op: "AND", filters: [
+    { fieldFilter: { field: { fieldPath: "agAt" }, op: "GREATER_THAN", value: { integerValue: String(now - 6 * 3600e3) } } },
+    { fieldFilter: { field: { fieldPath: "agAt" }, op: "LESS_THAN_OR_EQUAL", value: { integerValue: String(now - 2 * 3600e3) } } } ] } }, limit: 500 });
+  for (const f of rows) {
+    if (only && f._id !== only) continue;
+    if (f.agOk || f.agSent === f.agAt || !(f.pushTokens || []).length) continue;
+    await sendTo(tok, f._id, { title: "Fit&Meet", body: "Tout va bien ? Votre rendez-vous a commencé il y a 2 heures. Touchez pour répondre.", tag: "ange", url: "./?tab=ag" }, f.pushTokens);
+    await patchPriv(tok, f._id, "agSent", f.agAt); n++;
+  }
+  return n;
+}
+
 export default {
-  async scheduled(event, env, ctx) { if (env.SA_KEY) ctx.waitUntil(Promise.all([remind(env), remindLove(env)])); },
+  async scheduled(event, env, ctx) {
+    if (!env.SA_KEY) return;
+    const jobs = [angel(env)];
+    if (new Date(event.scheduledTime || Date.now()).getUTCHours() === 17) jobs.push(remind(env), remindLove(env));
+    ctx.waitUntil(Promise.all(jobs));
+  },
   async fetch(req, env) {
     const h = cors(req.headers.get("Origin"));
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
@@ -200,7 +220,7 @@ export default {
     if (!env.SA_KEY) return json({ error: "not_configured" }, 503, h);
     let from; try { from = await verifyIdToken((req.headers.get("Authorization") || "").replace(/^Bearer /, "")); } catch (e) { return json({ error: "auth" }, 401, h); }
     let b; try { b = await req.json(); } catch (e) { return json({ error: "body" }, 400, h); }
-    if (b.type === "rappelTest") { if (!ADMINS.includes(from)) return json({ error: "admin" }, 403, h); return json({ rappels: await remind(env, from), rencontre: await remindLove(env, from) }, 200, h); }
+    if (b.type === "rappelTest") { if (!ADMINS.includes(from)) return json({ error: "admin" }, 403, h); return json({ rappels: await remind(env, from), rencontre: await remindLove(env, from), ange: await angel(env, from) }, 200, h); }
     const tok = await googleToken(env);
     const n = b.type === "notif" ? await buildNotif(tok, from, b) : await build(tok, from, b);
     if (!n) return json({ sent: 0, reason: "refused" }, 200, h);

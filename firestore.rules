@@ -64,7 +64,7 @@ service cloud.firestore {
                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil', 'subEnd', 'vAt', 'dban', 'ref', 'refN', 'refPaid'])
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['selfie']) || request.resource.data.selfie == false)
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['boostUntil'])
-                        || (request.resource.data.boostUntil is int && request.resource.data.boostUntil <= request.time.toMillis() + 1860000))
+                        || (request.resource.data.boostUntil is int && request.resource.data.boostUntil <= request.time.toMillis() + 3660000))
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dpts', 'dm', 'dTot', 'wTot', 'mTot', 'dser', 'dbest', 'dlast', 'dwk', 'dmo', 'dN', 'wN', 'dLife', 'dPm', 'dPp'])
                         || dDo()))
                     || (signed() && uid() == userId
@@ -140,6 +140,33 @@ service cloud.firestore {
                      || (resource.data.partner == uid() && request.resource.data.status == 'open'
                          && request.resource.data.partner == '' && request.resource.data.pName == ''));
       allow delete: if (signed() && sid == uid()) || isAdmin();
+    }
+    match /pairs/{id} {
+      function mid(u) { return /databases/$(database)/documents/matches/$(u[0] + '_' + u[1]); }
+      allow read: if signed() && (uid() in resource.data.users || (resource.data.kind == 'couple' && resource.data.status == 'ok'));
+      allow create: if signed() && okMember()
+                    && request.resource.data.keys().hasOnly(['users', 'kind', 'by', 'status', 'ts', 'okAt', 'cotm', 'wk'])
+                    && request.resource.data.users.size() == 2 && uid() in request.resource.data.users
+                    && request.resource.data.users[0] < request.resource.data.users[1]
+                    && request.resource.data.kind in ['couple', 'duo']
+                    && id == request.resource.data.kind + '_' + request.resource.data.users[0] + '_' + request.resource.data.users[1]
+                    && request.resource.data.by == uid() && request.resource.data.status == 'pending'
+                    && request.resource.data.cotm.size() == 0 && request.resource.data.wk.size() == 0
+                    && exists(mid(request.resource.data.users)) && get(mid(request.resource.data.users)).data.get('opened', false) == true;
+      allow update: if signed() && uid() in resource.data.users
+                    && request.resource.data.users == resource.data.users && request.resource.data.kind == resource.data.kind
+                    && request.resource.data.by == resource.data.by
+                    && ((resource.data.status == 'pending' && uid() != resource.data.by && request.resource.data.status == 'ok'
+                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'okAt']))
+                     || (resource.data.status == 'ok' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cotm', 'wk'])
+                         && request.resource.data.cotm.diff(resource.data.cotm).affectedKeys().hasOnly([uid()])
+                         && request.resource.data.wk.diff(resource.data.wk).affectedKeys().hasOnly([uid()])));
+      allow delete: if (signed() && uid() in resource.data.users) || isAdmin();
+    }
+    match /departs/{dId} {
+      allow create: if signed() && request.resource.data.keys().hasOnly(['r', 'ts'])
+                    && request.resource.data.r in ['amour', 'sport', 'non'] && request.resource.data.ts is int;
+      allow read, delete: if isAdmin();
     }
     match /ref_rewards/{fid} {
       allow create: if signed() && fid == uid() && request.resource.data.keys().hasOnly(['ref', 'ts', 'claimed'])
