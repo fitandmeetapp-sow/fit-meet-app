@@ -163,6 +163,14 @@ service cloud.firestore {
                          && request.resource.data.wk.diff(resource.data.wk).affectedKeys().hasOnly([uid()])));
       allow delete: if (signed() && uid() in resource.data.users) || isAdmin();
     }
+    match /interets/{iId} {
+      allow create: if signed() && request.resource.data.keys().hasOnly(['item', 'uid', 'ts'])
+                    && request.resource.data.uid == uid() && request.resource.data.ts is int
+                    && request.resource.data.item in ['soirees', 'progduo', 'progsolo', 'bonsplans', 'recompenses']
+                    && iId == request.resource.data.item + '_' + uid();
+      allow read: if isAdmin() || (signed() && resource.data.uid == uid());
+      allow delete: if isAdmin() || (signed() && resource.data.uid == uid());
+    }
     match /departs/{dId} {
       allow create: if signed() && request.resource.data.keys().hasOnly(['r', 'ts'])
                     && request.resource.data.r in ['amour', 'sport', 'non'] && request.resource.data.ts is int;
