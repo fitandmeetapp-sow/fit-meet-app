@@ -81,6 +81,7 @@ async function build(tok, from, b) {
   if (type === "like") {
     const l = await getDoc(tok, `likes/${from}_${to}`);
     if (!l || !recent(l.ts)) return null;
+    if (l.shake) return { to, title: "Fit&Meet", body: "Quelqu'un vous a envoyé un Shaker ⚡ Découvrez qui dans l'app.", tag: "like", url: "./?tab=likes" };
     return { to, title: "Fit&Meet", body: "Quelqu'un vous a liké ❤️ Découvrez qui dans l'app.", tag: "like", url: "./?tab=likes" };
   }
   const m = await getDoc(tok, `matches/${pid(from, to)}`);
@@ -151,8 +152,47 @@ async function remind(env, only) {
   return n;
 }
 
+// 5. Rappels de la rencontre : likes sans réponse (au plus 1 fois tous les 3 jours) et match qui expire demain.
+async function query(tok, q) {
+  const r = await fetch(FS + ":runQuery", { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ structuredQuery: q }) });
+  const rows = await r.json(); const out = [];
+  for (const row of Array.isArray(rows) ? rows : []) { if (!row.document) continue; const f = {}; for (const k in row.document.fields || {}) f[k] = val(row.document.fields[k]); f._id = row.document.name.split("/").pop(); out.push(f); }
+  return out;
+}
+async function patchPriv(tok, uid, field, v) {
+  await fetch(FS + `/private/${uid}?updateMask.fieldPaths=${field}`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { [field]: { integerValue: String(v) } } }) });
+}
+async function remindLove(env, only) {
+  const tok = await googleToken(env), now = Date.now(); let n = 0;
+  // a) likes reçus ces 3 derniers jours, sans like en retour
+  const likes = await query(tok, { from: [{ collectionId: "likes" }], where: { fieldFilter: { field: { fieldPath: "ts" }, op: "GREATER_THAN", value: { integerValue: String(now - 3 * DAY) } } }, limit: 1000 });
+  const per = {};
+  for (const l of likes) { if (!l.to || !l.from || (only && l.to !== only)) continue; (per[l.to] = per[l.to] || []).push(l.from); }
+  for (const to of Object.keys(per).slice(0, 200)) {
+    const priv = await getDoc(tok, `private/${to}`); if (!priv || !(priv.pushTokens || []).length) continue;
+    if (now - (priv.lRemAt || 0) < 3 * DAY - 3600e3) continue;
+    let k = 0; for (const fr of [...new Set(per[to])]) { if (!(await getDoc(tok, `likes/${to}_${fr}`))) k++; }
+    if (!k) continue;
+    await sendTo(tok, to, { title: "Fit&Meet", body: k > 1 ? `${k} personnes vous ont liké. Découvrez qui !` : "Quelqu'un vous a liké. Découvrez qui !", tag: "rappel-likes", url: "./?tab=likes" }, priv.pushTokens);
+    await patchPriv(tok, to, "lRemAt", now); n++;
+  }
+  // b) matchs créés il y a 6 à 7 jours, jamais ouverts : ils expirent demain
+  const ms = await query(tok, { from: [{ collectionId: "matches" }], where: { compositeFilter: { op: "AND", filters: [
+    { fieldFilter: { field: { fieldPath: "created" }, op: "GREATER_THAN", value: { integerValue: String(now - 7 * DAY) } } },
+    { fieldFilter: { field: { fieldPath: "created" }, op: "LESS_THAN_OR_EQUAL", value: { integerValue: String(now - 6 * DAY) } } } ] } }, limit: 500 });
+  for (const m of ms) {
+    if (m.opened || m.blockedBy || (m.users || []).length !== 2) continue;
+    for (const u of m.users) {
+      if (only && u !== only) continue;
+      const priv = await getDoc(tok, `private/${u}`); if (!priv || !(priv.pushTokens || []).length) continue;
+      await sendTo(tok, u, { title: "Fit&Meet", body: "Votre match expire demain ⏳ Ouvrez la discussion avant qu'il disparaisse.", tag: "rappel-match-" + m._id, url: "./?tab=messages" }, priv.pushTokens); n++;
+    }
+  }
+  return n;
+}
+
 export default {
-  async scheduled(event, env, ctx) { if (env.SA_KEY) ctx.waitUntil(remind(env)); },
+  async scheduled(event, env, ctx) { if (env.SA_KEY) ctx.waitUntil(Promise.all([remind(env), remindLove(env)])); },
   async fetch(req, env) {
     const h = cors(req.headers.get("Origin"));
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
@@ -160,7 +200,7 @@ export default {
     if (!env.SA_KEY) return json({ error: "not_configured" }, 503, h);
     let from; try { from = await verifyIdToken((req.headers.get("Authorization") || "").replace(/^Bearer /, "")); } catch (e) { return json({ error: "auth" }, 401, h); }
     let b; try { b = await req.json(); } catch (e) { return json({ error: "body" }, 400, h); }
-    if (b.type === "rappelTest") { if (!ADMINS.includes(from)) return json({ error: "admin" }, 403, h); return json({ rappels: await remind(env, from) }, 200, h); }
+    if (b.type === "rappelTest") { if (!ADMINS.includes(from)) return json({ error: "admin" }, 403, h); return json({ rappels: await remind(env, from), rencontre: await remindLove(env, from) }, 200, h); }
     const tok = await googleToken(env);
     const n = b.type === "notif" ? await buildNotif(tok, from, b) : await build(tok, from, b);
     if (!n) return json({ sent: 0, reason: "refused" }, 200, h);

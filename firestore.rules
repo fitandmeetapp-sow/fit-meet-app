@@ -63,6 +63,8 @@ service cloud.firestore {
       allow update: if (signed() && uid() == userId
                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned', 'vstatus', 'vreason', 'strikes', 'suspendedUntil', 'subEnd', 'vAt', 'dban', 'ref', 'refN', 'refPaid'])
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['selfie']) || request.resource.data.selfie == false)
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['boostUntil'])
+                        || (request.resource.data.boostUntil is int && request.resource.data.boostUntil <= request.time.toMillis() + 1860000))
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['dpts', 'dm', 'dTot', 'wTot', 'mTot', 'dser', 'dbest', 'dlast', 'dwk', 'dmo', 'dN', 'wN', 'dLife', 'dPm', 'dPp'])
                         || dDo()))
                     || (signed() && uid() == userId
