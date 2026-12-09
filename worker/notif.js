@@ -227,8 +227,19 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     if (req.method === "POST" && new URL(req.url).pathname === "/gen-image") {
       if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
-      const b = await req.json(); const r = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt: String(b.prompt || "").slice(0, 2000), steps: 8 });
-      return json({ image: r.image }, 200, h);
+      const b = await req.json(); const M = { schnell: "@cf/black-forest-labs/flux-1-schnell", lucid: "@cf/leonardo/lucid-origin", phoenix: "@cf/leonardo/phoenix-1.0", flux2: "@cf/black-forest-labs/flux-2-dev" };
+      const m = M[b.model] || M.schnell, p = String(b.prompt || "").slice(0, 2000);
+      try {
+        if (m === M.flux2) { const fd = new FormData(); fd.append("prompt", p); fd.append("width", "1024"); fd.append("height", "1280"); const rs = new Response(fd); const r = await env.AI.run(m, { multipart: { body: rs.body, contentType: rs.headers.get("content-type") } }); return json({ image: r.image }, 200, h); }
+        const r = await env.AI.run(m, m === M.schnell ? { prompt: p, steps: 8 } : { prompt: p, width: 1024, height: 1280 });
+        if (r && r.image) return json({ image: r.image }, 200, h);
+        const buf = await new Response(r).arrayBuffer(); let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return json({ image: btoa(s) }, 200, h);
+      } catch (e) { return json({ error: String(e.message || e) }, 500, h); }
+    }
+    if (req.method === "GET" && new URL(req.url).pathname === "/ig-media") {
+      if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
+      const r = await fetch("https://graph.facebook.com/v21.0/17841472021790334/media?limit=100&fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&access_token=" + encodeURIComponent(env.IG_TOKEN));
+      return json(await r.json(), 200, h);
     }
     if (req.method === "GET" && new URL(req.url).pathname === "/ig-check") return json(await igCheck(env, new URL(req.url).searchParams.get("ig")), 200, h);
     if (req.method !== "POST") return json({ ok: true, service: "fitmeet-notif" }, 200, h);
