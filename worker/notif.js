@@ -225,6 +225,11 @@ export default {
   async fetch(req, env) {
     const h = cors(req.headers.get("Origin"));
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+    if (req.method === "POST" && new URL(req.url).pathname === "/gen-image") {
+      if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
+      const b = await req.json(); const r = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt: String(b.prompt || "").slice(0, 2000), steps: 8 });
+      return json({ image: r.image }, 200, h);
+    }
     if (req.method === "GET" && new URL(req.url).pathname === "/ig-check") return json(await igCheck(env, new URL(req.url).searchParams.get("ig")), 200, h);
     if (req.method !== "POST") return json({ ok: true, service: "fitmeet-notif" }, 200, h);
     if (!env.SA_KEY) return json({ error: "not_configured" }, 503, h);
