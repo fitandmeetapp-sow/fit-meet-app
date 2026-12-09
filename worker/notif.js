@@ -206,6 +206,15 @@ async function angel(env, only) {
   return n;
 }
 
+// Vérification Instagram (lecture seule, ne publie rien, ne montre jamais le token)
+async function igCheck(env, ig) {
+  if (!env.IG_TOKEN) return { token: "absent" };
+  const g = async (p) => { const r = await fetch("https://graph.facebook.com/v21.0/" + p + (p.includes("?") ? "&" : "?") + "access_token=" + encodeURIComponent(env.IG_TOKEN)); const j = await r.json(); if (j.error) return { erreur: j.error.message, code: j.error.code }; return j; };
+  const out = { token: "present", moi: await g("me?fields=id,name"), perms: await g("me/permissions") };
+  if (ig && /^[0-9]+$/.test(ig)) out.instagram = await g(ig + "?fields=id,username,media_count,followers_count");
+  return out;
+}
+
 export default {
   async scheduled(event, env, ctx) {
     if (!env.SA_KEY) return;
@@ -216,6 +225,7 @@ export default {
   async fetch(req, env) {
     const h = cors(req.headers.get("Origin"));
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+    if (req.method === "GET" && new URL(req.url).pathname === "/ig-check") return json(await igCheck(env, new URL(req.url).searchParams.get("ig")), 200, h);
     if (req.method !== "POST") return json({ ok: true, service: "fitmeet-notif" }, 200, h);
     if (!env.SA_KEY) return json({ error: "not_configured" }, 503, h);
     let from; try { from = await verifyIdToken((req.headers.get("Authorization") || "").replace(/^Bearer /, "")); } catch (e) { return json({ error: "auth" }, 401, h); }
