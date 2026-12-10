@@ -12,7 +12,7 @@ let jwkCache = null, jwkUntil = 0, gTok = null, gUntil = 0;
 
 function cors(origin) {
   const o = ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin || "") ? origin : ORIGINS[0];
-  return { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
+  return { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
 }
 const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: { "Content-Type": "application/json", ...h } });
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -215,6 +215,44 @@ async function igCheck(env, ig) {
   return out;
 }
 
+// 7. Salles partenaires : liste publique + proposition d'un défi / événement (sans compte).
+function fsVal(v) {
+  if (typeof v === "boolean") return { booleanValue: v };
+  if (typeof v === "number") return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  return { stringValue: String(v) };
+}
+let pCache = null, pUntil = 0;
+async function partners(env) {
+  if (pCache && Date.now() < pUntil) return pCache;
+  const tok = await googleToken(env);
+  const L = await query(tok, { from: [{ collectionId: "gyms" }], where: { fieldFilter: { field: { fieldPath: "partner" }, op: "EQUAL", value: { booleanValue: true } } }, limit: 500 });
+  pCache = L.map((g) => ({ key: g._id, name: g.name, city: g.city || "" })).sort((a, b) => String(a.name).localeCompare(String(b.name), "fr"));
+  pUntil = Date.now() + 60e3;
+  return pCache;
+}
+async function propose(env, b) {
+  const s = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+  const gym = s(b.gym, 120), t = s(b.t, 80), d = s(b.d, 400), k = b.k === "defi" ? "defi" : "event", at = Number(b.at), img = String(b.img || "");
+  if (!/^[a-z0-9-]{3,120}$/.test(gym)) return { error: "salle" };
+  if (t.length < 3) return { error: "titre" };
+  if (!(at > Date.now() && at < Date.now() + 366 * DAY)) return { error: "date" };
+  if (img && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 400000)) return { error: "photo" };
+  const tok = await googleToken(env);
+  const g = await getDoc(tok, "gyms/" + gym);
+  if (!g || g.partner !== true) return { error: "salle" };
+  const pend = await query(tok, { from: [{ collectionId: "propositions" }], where: { fieldFilter: { field: { fieldPath: "gym" }, op: "EQUAL", value: { stringValue: gym } } }, limit: 10 });
+  if (pend.length >= 3) return { error: "trop" };
+  const doc = { gym, gymName: g.name, t, d, k, at, img, ts: Date.now() }, fields = {};
+  for (const x in doc) fields[x] = fsVal(doc[x]);
+  const r = await fetch(FS + "/propositions", { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields }) });
+  if (!r.ok) return { error: "enregistrement" };
+  for (const a of ADMINS) {
+    const p = await getDoc(tok, "private/" + a);
+    if (p && (p.pushTokens || []).length) await sendTo(tok, a, { title: "Fit&Meet : proposition d'une salle", body: g.name + " propose : " + t, tag: "prop", url: "./?tab=propositions" }, p.pushTokens);
+  }
+  return { ok: true };
+}
+
 export default {
   async scheduled(event, env, ctx) {
     if (!env.SA_KEY) return;
@@ -240,6 +278,12 @@ export default {
       if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
       const r = await fetch("https://graph.facebook.com/v21.0/17841472021790334/media?limit=100&fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&access_token=" + encodeURIComponent(env.IG_TOKEN));
       return json(await r.json(), 200, h);
+    }
+    if (req.method === "GET" && new URL(req.url).pathname === "/salles-partenaires") { if (!env.SA_KEY) return json({ error: "not_configured" }, 503, h); return json({ salles: await partners(env) }, 200, h); }
+    if (req.method === "POST" && new URL(req.url).pathname === "/proposer") {
+      if (!env.SA_KEY) return json({ error: "not_configured" }, 503, h);
+      let b; try { b = JSON.parse(await req.text()); } catch (e) { return json({ error: "body" }, 400, h); }
+      const r = await propose(env, b || {}); return json(r, r.ok ? 200 : 400, h);
     }
     if (req.method === "GET" && new URL(req.url).pathname === "/ig-check") return json(await igCheck(env, new URL(req.url).searchParams.get("ig")), 200, h);
     if (req.method !== "POST") return json({ ok: true, service: "fitmeet-notif" }, 200, h);

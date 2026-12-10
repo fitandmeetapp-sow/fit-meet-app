@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Proposer un défi ou un événement · Fit&amp;Meet</title>
+<meta name="description" content="Salles partenaires : proposez un défi ou un événement à vos adhérents sur Fit&amp;Meet.">
+<meta name="theme-color" content="#030D19">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="stylesheet" href="site.css">
+<style>
+.kinds{display:flex;gap:10px}
+.kinds label{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;border:1.5px solid var(--line);background:var(--night);font-weight:800;cursor:pointer}
+.kinds input{accent-color:var(--rose)}
+.kinds label:has(input:checked){border-color:var(--rose)}
+#p-prev{display:none;width:100%;max-height:260px;object-fit:cover;border-radius:14px}
+.hint{font-size:13px;color:var(--mute);margin:0}
+</style>
+</head>
+<body>
+<header class="in top"><a class="brand" href="./"><img src="../icons/logo.jpg" alt="">Fit&amp;Meet</a>
+<nav class="navl"><a class="hide" href="salles.html">Pour les salles</a></nav></header>
+
+<section class="band"><div class="in" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:32px;align-items:start">
+<div><p class="kicker">Salles partenaires</p><h2>Proposer un défi ou un événement</h2>
+<p class="lead">Remplissez ce formulaire : nous le vérifions puis il apparaît dans l'application, pour les adhérents de votre salle.</p>
+<p class="hint">Votre salle n'est pas dans la liste ? <a href="salles.html#contact">Devenez partenaire</a>.</p></div>
+<form id="prop" class="formbox" novalidate>
+<div class="field"><label for="p-gym">Votre salle</label><select class="input" id="p-gym" required><option value="">Chargement…</option></select></div>
+<div class="field"><span class="lb">Type</span><div class="kinds"><label><input type="radio" name="k" value="event" checked>Événement</label><label><input type="radio" name="k" value="defi">Défi</label></div></div>
+<div class="field"><label for="p-t">Titre</label><input class="input" id="p-t" maxlength="80" placeholder="Cours HIIT géant" required></div>
+<div class="row2"><div class="field"><label for="p-d">Date</label><input class="input" id="p-d" type="date" required></div>
+<div class="field"><label for="p-h">Heure</label><input class="input" id="p-h" type="time" required></div></div>
+<div class="field"><label for="p-desc">Courte description</label><textarea class="input" id="p-desc" maxlength="400" placeholder="Le programme, pour qui, ce qu'il faut apporter..."></textarea></div>
+<div class="field"><label for="p-img">Photo (facultatif)</label><input class="input" id="p-img" type="file" accept="image/*"><img id="p-prev" alt="Aperçu de la photo"><p class="hint">Si une personne est reconnaissable sur la photo, elle doit être d'accord.</p></div>
+<button class="btn btn-rose" type="submit">Envoyer la proposition</button>
+<p class="msg" role="status"></p>
+</form></div></section>
+
+<footer><div class="in"><span>Fit&amp;Meet · When fitness meets romance</span><span><a href="salles.html">Salles</a> · <a href="../cgu.html">CGU</a> · <a href="../confidentialite.html">Confidentialité</a> · <a href="../mentions-legales.html">Mentions légales</a></span></div></footer>
+<script>
+(function () {
+  var API = "https://fitmeet-notif.fitandmeet.workers.dev";
+  var f = document.getElementById("prop"), sel = document.getElementById("p-gym"), msg = f.querySelector(".msg"), img = "", busy = false;
+  function say(t, ok) { msg.textContent = t; msg.className = "msg " + (ok ? "ok" : "err"); }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  document.getElementById("p-d").min = new Date().toISOString().slice(0, 10);
+  fetch(API + "/salles-partenaires").then(function (r) { return r.json(); }).then(function (j) {
+    var L = j.salles || [], saved = store("fmPropGym");
+    sel.innerHTML = '<option value="">' + (L.length ? "Choisissez votre salle" : "Aucune salle partenaire pour l'instant") + "</option>";
+    L.forEach(function (g) { var o = document.createElement("option"); o.value = g.key; o.textContent = g.name + (g.city ? " (" + g.city + ")" : ""); if (g.key === saved) o.selected = true; sel.appendChild(o); });
+  }).catch(function () { sel.innerHTML = '<option value="">Liste indisponible, réessayez plus tard</option>'; });
+  sel.addEventListener("change", function () { if (sel.value) store("fmPropGym", sel.value); });
+  document.getElementById("p-img").addEventListener("change", function (e) {
+    var file = e.target.files && e.target.files[0], prev = document.getElementById("p-prev"); img = ""; prev.style.display = "none";
+    if (!file) return;
+    var u = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      var M = 1000, s = Math.min(1, M / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      var q = 0.8; img = c.toDataURL("image/jpeg", q);
+      while (img.length > 380000 && q > 0.35) { q -= 0.1; img = c.toDataURL("image/jpeg", q); }
+      if (img.length > 380000) { img = ""; say("Cette photo est trop lourde. Essayez-en une autre."); return; }
+      prev.src = img; prev.style.display = "block"; say("");
+    };
+    im.onerror = function () { say("Cette photo ne peut pas être lue. Essayez-en une autre."); };
+    im.src = u;
+  });
+  f.addEventListener("submit", function (e) {
+    e.preventDefault(); if (busy) return;
+    var t = document.getElementById("p-t").value.trim(), d = document.getElementById("p-d").value, h = document.getElementById("p-h").value;
+    if (!sel.value) return say("Choisissez votre salle.");
+    if (t.length < 3) return say("Écrivez un titre.");
+    if (!d || !h) return say("Choisissez la date et l'heure.");
+    var at = new Date(d + "T" + h + ":00").getTime();
+    if (!(at > Date.now())) return say("La date doit être dans le futur.");
+    var body = { gym: sel.value, t: t, d: document.getElementById("p-desc").value.trim(), k: f.querySelector("input[name=k]:checked").value, at: at, img: img };
+    busy = true; f.querySelector("button").disabled = true; say("Envoi…", true);
+    fetch(API + "/proposer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ok) { say("Merci ! Votre proposition est envoyée. Elle apparaîtra dans l'application après vérification.", true); f.reset(); img = ""; document.getElementById("p-prev").style.display = "none"; var s = store("fmPropGym"); if (s) sel.value = s; return; }
+      var E = { salle: "Cette salle n'est pas partenaire.", titre: "Écrivez un titre.", date: "La date n'est pas valide.", photo: "Cette photo n'est pas acceptée. Essayez-en une autre.", trop: "Vous avez déjà 3 propositions en attente. Attendez leur validation." };
+      say(E[j.error] || "Une erreur est survenue. Réessayez.");
+    }).catch(function () { say("Pas de connexion. Réessayez."); }).then(function () { busy = false; f.querySelector("button").disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>

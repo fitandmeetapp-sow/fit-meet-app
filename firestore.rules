@@ -231,6 +231,21 @@ service cloud.firestore {
                     && request.resource.data.prenom is string && request.resource.data.prenom.size() < 100
                     && request.resource.data.consent == true;
     }
+    match /gyms/{gId} {
+      allow read: if signed();
+      allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['name', 'city', 'partner', 'ts'])
+                    && request.resource.data.name is string && request.resource.data.name.size() > 1 && request.resource.data.name.size() <= 80
+                    && request.resource.data.city is string && request.resource.data.city.size() <= 80
+                    && request.resource.data.partner is bool;
+      allow delete: if isAdmin();
+    }
+    match /event_imgs/{eId} {
+      allow read: if signed();
+      allow write: if isAdmin();
+    }
+    match /propositions/{pId} {
+      allow read, delete: if isAdmin();
+    }
     match /salles_contacts/{id} {
       allow read, delete: if isAdmin();
       allow create: if request.resource.data.keys().hasOnly(['salle', 'ville', 'nom', 'email', 'tel', 'adherents', 'message', 'consent', 'ts'])
