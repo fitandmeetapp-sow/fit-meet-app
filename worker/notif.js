@@ -128,6 +128,13 @@ const REMS = [
   "Même 20 minutes comptent. Une séance aujourd'hui ?",
   "Votre objectif de la semaine vous attend. Une séance et c'est reparti !",
   "Le défi du jour vous attend à la salle 🔥",
+  "Chaque séance compte. Aujourd'hui, c'est la vôtre ? 💪",
+  "La motivation vient en commençant : 10 minutes et c'est lancé !",
+  "Les membres de votre salle s'entraînent aujourd'hui. Et vous ?",
+  "Pas besoin d'être parfait, juste d'y aller. On se voit à la salle ?",
+  "{d} jours de repos : parfait pour revenir plus fort 🔥",
+  "Une séance aujourd'hui et votre série repart. Go !",
+  "Votre corps vous remerciera ce soir. On y retourne ?",
 ];
 async function remind(env, only) {
   const tok = await googleToken(env), now = Date.now();
@@ -268,7 +275,7 @@ export default {
       const b = await req.json(); const M = { schnell: "@cf/black-forest-labs/flux-1-schnell", lucid: "@cf/leonardo/lucid-origin", phoenix: "@cf/leonardo/phoenix-1.0", flux2: "@cf/black-forest-labs/flux-2-dev" };
       const m = M[b.model] || M.schnell, p = String(b.prompt || "").slice(0, 2000);
       try {
-        if (m === M.flux2) { const fd = new FormData(); fd.append("prompt", p); fd.append("width", "1024"); fd.append("height", "1280"); const rs = new Response(fd); const r = await env.AI.run(m, { multipart: { body: rs.body, contentType: rs.headers.get("content-type") } }); return json({ image: r.image }, 200, h); }
+        if (m === M.flux2) { const fd = new FormData(); fd.append("prompt", p); const dim = (v, d, mx) => { v = Number(v) || d; return Math.max(512, Math.min(mx, Math.round(v / 64) * 64)); }; fd.append("width", String(dim(b.width, 1024, 1024))); fd.append("height", String(dim(b.height, 1280, 1280))); const rs = new Response(fd); const r = await env.AI.run(m, { multipart: { body: rs.body, contentType: rs.headers.get("content-type") } }); return json({ image: r.image }, 200, h); }
         const r = await env.AI.run(m, m === M.schnell ? { prompt: p, steps: 8 } : { prompt: p, width: 1024, height: 1280 });
         if (r && r.image) return json({ image: r.image }, 200, h);
         const buf = await new Response(r).arrayBuffer(); let s = ""; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return json({ image: btoa(s) }, 200, h);
