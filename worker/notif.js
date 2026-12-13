@@ -260,8 +260,29 @@ async function propose(env, b) {
   return { ok: true };
 }
 
+/* Publications Instagram programmées : reseaux/queue.json (GitHub Pages), publiées à 18 h 30 heure de Paris, seulement si ok:true. */
+async function igQueue(env, ts) {
+  if (!env.IG_TOKEN) return;
+  const paris = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false }).formatToParts(new Date(ts));
+  const v = (t) => paris.find((x) => x.type === t).value, day = v("year") + "-" + v("month") + "-" + v("day");
+  if (v("hour") !== "18") return;
+  let q = []; try { q = await (await fetch("https://fitandmeetapp-sow.github.io/fit-meet-app/reseaux/queue.json?t=" + ts, { cf: { cacheTtl: 0 } })).json(); } catch (e) { return; }
+  const IG = "17841472021790334", G = "https://graph.facebook.com/v21.0/";
+  const post = async (path, params) => { const f = new URLSearchParams(params); f.set("access_token", env.IG_TOKEN); return (await fetch(G + path, { method: "POST", body: f })).json(); };
+  const recent = await (await fetch(G + IG + "/media?limit=10&fields=caption,timestamp&access_token=" + encodeURIComponent(env.IG_TOKEN))).json();
+  for (const it of q) {
+    if (it.date !== day || it.ok !== true) continue;
+    if ((recent.data || []).some((m) => m.caption === it.caption && Date.now() - Date.parse(m.timestamp) < 36e5 * 20)) continue;
+    const pr = { caption: it.caption };
+    if (it.type === "REELS") { pr.media_type = "REELS"; pr.video_url = it.url; pr.share_to_feed = "true"; if (it.cover) pr.cover_url = it.cover; } else pr.image_url = it.url;
+    const c = await post(IG + "/media", pr); if (!c.id) continue;
+    for (let i = 0; i < 24; i++) { const st = await (await fetch(G + c.id + "?fields=status_code&access_token=" + encodeURIComponent(env.IG_TOKEN))).json(); if (st.status_code === "FINISHED") { await post(IG + "/media_publish", { creation_id: c.id }); break; } if (st.status_code === "ERROR") break; await new Promise((r) => setTimeout(r, 5000)); }
+  }
+}
+
 export default {
   async scheduled(event, env, ctx) {
+    if (event.cron === "30 16,17 * * *") { ctx.waitUntil(igQueue(env, event.scheduledTime || Date.now())); return; }
     if (!env.SA_KEY) return;
     const jobs = [angel(env)];
     if (new Date(event.scheduledTime || Date.now()).getUTCHours() === 17) jobs.push(remind(env), remindLove(env));
