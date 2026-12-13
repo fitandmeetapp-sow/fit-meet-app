@@ -269,9 +269,10 @@ async function igQueue(env, ts) {
   let q = []; try { q = await (await fetch("https://fitandmeetapp-sow.github.io/fit-meet-app/reseaux/queue.json?t=" + ts, { cf: { cacheTtl: 0 } })).json(); } catch (e) { return; }
   const IG = "17841472021790334", G = "https://graph.facebook.com/v21.0/";
   const post = async (path, params) => { const f = new URLSearchParams(params); f.set("access_token", env.IG_TOKEN); return (await fetch(G + path, { method: "POST", body: f })).json(); };
+  let valid = {}; try { if (env.SA_KEY) valid = await getValid(env); } catch (e) {}
   const recent = await (await fetch(G + IG + "/media?limit=10&fields=caption,timestamp&access_token=" + encodeURIComponent(env.IG_TOKEN))).json();
   for (const it of q) {
-    if (it.date !== day || it.ok !== true) continue;
+    if (it.date !== day || (it.ok !== true && !valid[it.date + "|" + it.url])) continue;
     if ((recent.data || []).some((m) => m.caption === it.caption && Date.now() - Date.parse(m.timestamp) < 36e5 * 20)) continue;
     const pr = { caption: it.caption };
     if (it.type === "REELS") { pr.media_type = "REELS"; pr.video_url = it.url; pr.share_to_feed = "true"; if (it.cover) pr.cover_url = it.cover; } else pr.image_url = it.url;
@@ -316,16 +317,42 @@ async function ttAccess(env) {
   await ttSave(env, { access: d.access_token, access_until: Date.now() + d.expires_in * 1000, refresh: d.refresh_token, refresh_until: Date.now() + d.refresh_expires_in * 1000 });
   return d.access_token;
 }
+/* Validations de la semaine (bouton de la page tiktok-valider.html) : Firestore robot/validations, champ v = JSON { "date|url": réglages }. */
+async function getValid(env) { const d = await getDoc(await googleToken(env), "robot/validations"); try { return JSON.parse((d && d.v) || "{}"); } catch (e) { return {}; } }
+async function setValid(env, v) { const tok = await googleToken(env); const r = await fetch(FS + "/robot/validations", { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { v: { stringValue: JSON.stringify(v) } } }) }); if (!r.ok) throw new Error("save " + r.status); }
+const parisDay = (ts) => { const p = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false }).formatToParts(new Date(ts)); const v = (t) => p.find((x) => x.type === t).value; return { day: v("year") + "-" + v("month") + "-" + v("day"), hour: v("hour") }; };
+async function loadQueue(ts) { return (await fetch("https://fitandmeetapp-sow.github.io/fit-meet-app/reseaux/queue.json?t=" + ts, { cf: { cacheTtl: 0 } })).json(); }
+async function ttWeek(env) {
+  const at = await ttAccess(env);
+  const ci = await (await fetch(TT + "post/publish/creator_info/query/", { method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json; charset=UTF-8" } })).json();
+  const today = parisDay(Date.now()).day, valid = await getValid(env);
+  const items = (await loadQueue(Date.now())).filter((it) => it.date >= today).map((it) => ({ date: it.date, type: it.type, url: it.url, cover: it.cover || "", tiktok: it.tiktok || "", caption: it.caption, valid: valid[it.date + "|" + it.url] || null }));
+  return { creator: ci.data || null, creator_error: ci.data ? null : ci.error, items };
+}
+async function ttValidate(env, b) {
+  const today = parisDay(Date.now()).day, q = await loadQueue(Date.now()), valid = await getValid(env);
+  for (const k in valid) if (k.slice(0, 10) < today) delete valid[k];
+  let n = 0;
+  for (const x of b.items || []) {
+    const it = q.find((e) => e.date === x.date && e.url === x.url);
+    if (!it || it.date < today || !["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"].includes(x.privacy)) continue;
+    valid[it.date + "|" + it.url] = { privacy: x.privacy, comment: !!x.comment, duet: !!x.duet, stitch: !!x.stitch, brand: !!x.brand, at: Date.now() }; n++;
+  }
+  await setValid(env, valid);
+  return { ok: true, n };
+}
+
 /* Publie une vidéo (envoyée par le robot lui-même). Retourne l'identifiant de publication et l'état. */
-async function ttPost(env, url, title) {
+async function ttPost(env, url, title, set) {
+  set = set || {};
   const at = await ttAccess(env), H = { Authorization: "Bearer " + at, "Content-Type": "application/json; charset=UTF-8" };
   const ci = await (await fetch(TT + "post/publish/creator_info/query/", { method: "POST", headers: H })).json();
   if (!ci.data || !ci.data.privacy_level_options) return { step: "creator_info", res: ci };
-  const opts = ci.data.privacy_level_options, privacy = opts.includes("PUBLIC_TO_EVERYONE") ? "PUBLIC_TO_EVERYONE" : opts.includes("SELF_ONLY") ? "SELF_ONLY" : opts[0];
+  const opts = ci.data.privacy_level_options, privacy = set.privacy && opts.includes(set.privacy) ? set.privacy : opts.includes("SELF_ONLY") ? "SELF_ONLY" : opts[0];
   const vid = await (await fetch(url)).arrayBuffer(), n = vid.byteLength;
-  const body = { post_info: { title: String(title || "").slice(0, 2200), privacy_level: privacy, disable_duet: false, disable_comment: false, disable_stitch: false, video_cover_timestamp_ms: 8900 }, source_info: { source: "FILE_UPLOAD", video_size: n, chunk_size: n, total_chunk_count: 1 } };
+  const body = { post_info: { title: String(title || "").slice(0, 2200), privacy_level: privacy, disable_duet: !set.duet || !!ci.data.duet_disabled, disable_comment: !set.comment || !!ci.data.comment_disabled, disable_stitch: !set.stitch || !!ci.data.stitch_disabled, brand_organic_toggle: !!set.brand, brand_content_toggle: false, video_cover_timestamp_ms: 8900 }, source_info: { source: "FILE_UPLOAD", video_size: n, chunk_size: n, total_chunk_count: 1 } };
   let init = await (await fetch(TT + "post/publish/video/init/", { method: "POST", headers: H, body: JSON.stringify(body) })).json();
-  if (!init.data || !init.data.upload_url) { if (privacy !== "SELF_ONLY" && opts.includes("SELF_ONLY")) { body.post_info.privacy_level = "SELF_ONLY"; init = await (await fetch(TT + "post/publish/video/init/", { method: "POST", headers: H, body: JSON.stringify(body) })).json(); } if (!init.data || !init.data.upload_url) return { step: "init", privacy, res: init }; }
+  if (!init.data || !init.data.upload_url) { if (!set.privacy && privacy !== "SELF_ONLY" && opts.includes("SELF_ONLY")) { body.post_info.privacy_level = "SELF_ONLY"; init = await (await fetch(TT + "post/publish/video/init/", { method: "POST", headers: H, body: JSON.stringify(body) })).json(); } if (!init.data || !init.data.upload_url) return { step: "init", privacy, res: init }; }
   const up = await fetch(init.data.upload_url, { method: "PUT", headers: { "Content-Type": "video/mp4", "Content-Length": String(n), "Content-Range": `bytes 0-${n - 1}/${n}` }, body: vid });
   if (!up.ok) return { step: "upload", status: up.status, txt: (await up.text()).slice(0, 300) };
   const id = init.data.publish_id; let st = null;
@@ -339,11 +366,12 @@ async function ttQueue(env, ts) {
   const v = (t) => paris.find((x) => x.type === t).value, day = v("year") + "-" + v("month") + "-" + v("day");
   if (v("hour") !== "18") return;
   let q = []; try { q = await (await fetch("https://fitandmeetapp-sow.github.io/fit-meet-app/reseaux/queue.json?t=" + ts, { cf: { cacheTtl: 0 } })).json(); } catch (e) { return; }
-  const t = await getDoc(await googleToken(env), "robot/tiktok");
+  const t = await getDoc(await googleToken(env), "robot/tiktok"), valid = await getValid(env);
   for (const it of q) {
-    if (it.date !== day || it.ok !== true || !it.tiktok) continue;
+    const set = valid[it.date + "|" + it.url];
+    if (it.date !== day || !set || !it.tiktok) continue;
     if (t && t.last_day === day + "|" + it.tiktok) continue;
-    try { const r = await ttPost(env, it.tiktok, it.caption); await ttSave(env, { last_day: day + "|" + it.tiktok, last_result: JSON.stringify(r).slice(0, 900) }); } catch (e) { await ttSave(env, { last_result: "erreur " + String(e.message || e) }); }
+    try { const r = await ttPost(env, it.tiktok, it.caption, set); await ttSave(env, { last_day: day + "|" + it.tiktok, last_result: JSON.stringify(r).slice(0, 900) }); } catch (e) { await ttSave(env, { last_result: "erreur " + String(e.message || e) }); }
   }
 }
 
@@ -371,6 +399,12 @@ export default {
       if (!env.TIKTOK_KEY || !env.TIKTOK_SECRET || !env.SA_KEY) return json({ error: "TikTok pas encore configuré" }, 503, h);
       let b; try { b = await req.json(); } catch (e) { return json({ error: "body" }, 400, h); }
       try { const r = await ttConnect(env, String(b.code || ""), String(b.state || "")); return json(r, r.ok ? 200 : 400, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); }
+    }
+    if (req.method === "POST" && (P === "/tt-week" || P === "/tt-validate")) {
+      if (!env.SA_KEY || !env.TIKTOK_KEY) return json({ error: "not_configured" }, 503, h);
+      let from; try { from = await verifyIdToken((req.headers.get("Authorization") || "").replace(/^Bearer /, "")); } catch (e) { return json({ error: "auth" }, 401, h); }
+      if (!ADMINS.includes(from)) return json({ error: "admin" }, 403, h);
+      try { if (P === "/tt-week") return json(await ttWeek(env), 200, h); let b; try { b = await req.json(); } catch (e) { return json({ error: "body" }, 400, h); } return json(await ttValidate(env, b), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); }
     }
     if (P === "/tt-status" || P === "/tt-post") {
       if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
