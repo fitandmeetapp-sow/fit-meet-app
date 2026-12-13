@@ -3,6 +3,11 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null; }
     function uid() { return request.auth.uid; }
+    function openedWith(o) {
+      let mid = uid() < o ? uid() + '_' + o : o + '_' + uid();
+      let p = /databases/$(database)/documents/matches/$(mid);
+      return exists(p) && get(p).data.get('opened', false) == true && get(p).data.get('blockedBy', '') == '';
+    }
     function isAdmin() { return signed() && uid() in ['SK8b4HfEJEaFgwE8PDQgTs1sqvD3']; }
     function me() { return /databases/$(database)/documents/users/$(uid()); }
     function okMember() { return !exists(me()) || (get(me()).data.get('banned', false) == false && get(me()).data.get('verified', true) == true
@@ -238,6 +243,23 @@ service cloud.firestore {
                     && request.resource.data.city is string && request.resource.data.city.size() <= 80
                     && request.resource.data.partner is bool;
       allow delete: if isAdmin();
+    }
+    match /realphotos/{u} {
+      allow read: if signed() && (uid() == u || isAdmin() || openedWith(u));
+      allow create, update: if signed() && uid() == u && request.resource.data.keys().hasOnly(['photo', 'ts'])
+                    && request.resource.data.photo is string && request.resource.data.photo.size() < 700000;
+      allow delete: if signed() && (uid() == u || isAdmin());
+    }
+    match /gallery/{gId} {
+      allow read: if signed() && (resource == null || resource.data.uid == uid() || isAdmin()
+                    || resource.data.locked == false || openedWith(resource.data.uid));
+      allow create, update: if signed() && request.resource.data.uid == uid()
+                    && request.resource.data.keys().hasOnly(['uid', 'n', 'pic', 'locked', 'ts'])
+                    && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 5
+                    && gId == uid() + '__' + string(request.resource.data.n)
+                    && request.resource.data.pic is string && request.resource.data.pic.size() < 400000
+                    && request.resource.data.locked is bool;
+      allow delete: if signed() && (resource == null || resource.data.uid == uid() || isAdmin());
     }
     match /event_imgs/{eId} {
       allow read: if signed();
