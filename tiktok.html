@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Fit&amp;Meet · TikTok</title>
+<style>
+  :root { --navy: #0f1b33; --rose: #C4285F; --blue: #4E8FD0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--navy); color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 16px; }
+  .card { width: 100%; max-width: 420px; text-align: center; background: rgba(255,255,255,.06); border-radius: 20px; padding: 32px 22px; }
+  img { width: 88px; height: 88px; border-radius: 50%; }
+  h1 { font-size: 22px; margin: 16px 0 8px; }
+  p { color: #c9d3e6; line-height: 1.5; margin: 0 0 22px; }
+  a.btn { display: inline-block; background: var(--rose); color: #fff; text-decoration: none; font-weight: 700; padding: 14px 26px; border-radius: 999px; }
+  .ok { color: #7be0a8; } .err { color: #ff9aa9; }
+</style>
+</head>
+<body>
+<div class="card">
+  <img src="icons/icon-192.png" alt="Fit&amp;Meet">
+  <h1 id="t">Relier le compte TikTok</h1>
+  <p id="m">Cette page sert à Fit&amp;Meet pour publier ses propres vidéos sur son compte TikTok officiel.</p>
+  <a class="btn" id="b" href="https://fitmeet-notif.fitandmeet.workers.dev/tt-login">Connecter TikTok</a>
+</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), t = document.getElementById("t"), m = document.getElementById("m"), b = document.getElementById("b");
+  if (q.get("error")) { t.textContent = "Connexion annulée"; m.className = "err"; m.textContent = q.get("error_description") || q.get("error"); b.textContent = "Réessayer"; return; }
+  if (!q.get("code")) return;
+  b.style.display = "none"; t.textContent = "Connexion en cours…"; m.textContent = "Un instant.";
+  fetch("https://fitmeet-notif.fitandmeet.workers.dev/tt-callback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: q.get("code"), state: q.get("state") }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      history.replaceState(null, "", location.pathname);
+      if (d.ok) { t.textContent = "C'est fait ✅"; m.className = "ok"; m.textContent = "Le compte TikTok " + (d.name || "") + " est relié. Vous pouvez fermer cette page."; }
+      else { t.textContent = "Ça n'a pas marché"; m.className = "err"; m.textContent = d.error || "Erreur inconnue"; b.style.display = ""; b.textContent = "Réessayer"; }
+    })
+    .catch(function () { t.textContent = "Ça n'a pas marché"; m.className = "err"; m.textContent = "Problème de connexion internet."; b.style.display = ""; b.textContent = "Réessayer"; });
+})();
+</script>
+</body>
+</html>
