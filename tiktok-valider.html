@@ -72,7 +72,7 @@
   function loginForm(err) {
     intro.textContent = "Connectez-vous avec votre compte Fit&Meet (administrateur).";
     var f = el("form", { class: "login" }, [el("input", { type: "email", id: "em", placeholder: "E-mail", autocomplete: "username", required: "" }), el("input", { type: "password", id: "pw", placeholder: "Mot de passe", autocomplete: "current-password", required: "" }), el("button", { class: "go", type: "submit", text: "Se connecter" }), el("p", { class: "err", id: "lerr", text: err || "" })]);
-    f.onsubmit = function (e) { e.preventDefault(); document.getElementById("lerr").textContent = ""; firebase.auth().signInWithEmailAndPassword(document.getElementById("em").value.trim(), document.getElementById("pw").value).catch(function () { document.getElementById("lerr").textContent = "E-mail ou mot de passe incorrect."; }); };
+    f.onsubmit = function (e) { e.preventDefault(); document.getElementById("lerr").textContent = ""; firebase.auth().signInWithEmailAndPassword(document.getElementById("em").value.trim(), document.getElementById("pw").value).catch(function (e) { var c = (e && e.code) || "", M = { "auth/invalid-credential": "E-mail ou mot de passe incorrect.", "auth/wrong-password": "Mot de passe incorrect.", "auth/user-not-found": "Aucun compte avec cet e-mail.", "auth/invalid-email": "E-mail mal écrit.", "auth/too-many-requests": "Trop d'essais. Attendez quelques minutes.", "auth/network-request-failed": "Problème de connexion internet." }; document.getElementById("lerr").textContent = (M[c] || "Connexion impossible.") + " (code : " + (c || "inconnu") + ")"; }); };
     app.appendChild(f);
   }
   function render() {
