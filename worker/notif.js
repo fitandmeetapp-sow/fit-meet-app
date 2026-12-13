@@ -347,8 +347,10 @@ async function ttQueue(env, ts) {
   }
 }
 
+const ttTrim = (env) => (env.TIKTOK_KEY || env.TIKTOK_SECRET ? { ...env, TIKTOK_KEY: (env.TIKTOK_KEY || "").trim(), TIKTOK_SECRET: (env.TIKTOK_SECRET || "").trim() } : env);
 export default {
   async scheduled(event, env, ctx) {
+    env = ttTrim(env);
     if (event.cron === "30 16,17 * * *") { const ts = event.scheduledTime || Date.now(); ctx.waitUntil(Promise.all([igQueue(env, ts), ttQueue(env, ts)])); return; }
     if (!env.SA_KEY) return;
     const jobs = [angel(env)];
@@ -356,6 +358,7 @@ export default {
     ctx.waitUntil(Promise.all(jobs));
   },
   async fetch(req, env) {
+    env = ttTrim(env);
     const h = cors(req.headers.get("Origin"));
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     const P = new URL(req.url).pathname;
