@@ -35,6 +35,9 @@
   .bar .wrap { display: flex; flex-direction: column; gap: 8px; }
   button.go { width: 100%; border: 0; border-radius: 999px; background: var(--rose); color: #fff; font-weight: 700; font-size: 16px; padding: 15px; cursor: pointer; }
   button.go:disabled { background: #3a4660; color: #aab4c8; cursor: not-allowed; }
+  button.now { margin-top: 14px; width: 100%; border: 1px solid #4E8FD0; background: transparent; color: #cfe2f7; border-radius: 999px; padding: 11px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button.now:disabled { opacity: .5; }
+  .nowmsg { font-size: 14px; margin-top: 8px; line-height: 1.45; }
   .msg { text-align: center; font-size: 14px; color: var(--muted); }
   form.login { background: var(--card); border-radius: 18px; padding: 18px; }
   form.login input { width: 100%; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid #3a4a6b; background: #16243f; color: #fff; margin-bottom: 10px; }
@@ -108,6 +111,18 @@
         box.appendChild(el("label", { class: "f", text: "Publicité" }));
         box.appendChild(el("div", { class: "row" }, [el("label", {}, [br, document.createTextNode("Cette vidéo fait la promotion de Fit&Meet (ma marque)")])]));
         box.appendChild(brNote);
+        var nb = el("button", { class: "now", type: "button", text: "Publier maintenant sur TikTok (test)" }), nm = el("p", { class: "nowmsg" });
+        nb.onclick = function () {
+          var g = function (k) { var b = box.querySelector('input[data-k="' + k + '"]'); return !!(b && b.checked && !b.disabled); };
+          if (!sel.value) { nm.className = "nowmsg err"; nm.textContent = "Choisissez d'abord « Qui peut voir »."; return; }
+          nb.disabled = true; nm.className = "nowmsg"; nm.textContent = "Envoi de la vidéo à TikTok… (jusqu'à 1 minute)";
+          call("/tt-now", { date: it.date, url: it.url, set: { privacy: sel.value, comment: g("comment"), duet: g("duet"), stitch: g("stitch"), brand: g("brand") } }).then(function (d) {
+            var st = d.status && d.status.data && d.status.data.status;
+            if (d.publish_id && st !== "FAILED") { nm.className = "nowmsg done"; nm.innerHTML = "Publié sur TikTok ✅ Elle peut mettre quelques minutes à apparaître sur <a href=\"https://www.tiktok.com/@" + (c.creator_username || "") + "\" target=\"_blank\" rel=\"noopener\">votre profil TikTok</a>."; }
+            else { nb.disabled = false; nm.className = "nowmsg err"; nm.textContent = "TikTok a refusé : " + ((d.res && d.res.error && d.res.error.code) || (d.status && d.status.data && d.status.data.fail_reason) || d.error || "erreur inconnue"); }
+          }).catch(function () { nb.disabled = false; nm.className = "nowmsg err"; nm.textContent = "Problème de connexion internet."; });
+        };
+        box.appendChild(nb); box.appendChild(nm);
       }
       app.appendChild(box);
     });

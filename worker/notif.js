@@ -400,11 +400,12 @@ export default {
       let b; try { b = await req.json(); } catch (e) { return json({ error: "body" }, 400, h); }
       try { const r = await ttConnect(env, String(b.code || ""), String(b.state || "")); return json(r, r.ok ? 200 : 400, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); }
     }
-    if (req.method === "POST" && (P === "/tt-week" || P === "/tt-validate")) {
+    if (req.method === "POST" && (P === "/tt-week" || P === "/tt-validate" || P === "/tt-now")) {
       if (!env.SA_KEY || !env.TIKTOK_KEY) return json({ error: "not_configured" }, 503, h);
       let from; try { from = await verifyIdToken((req.headers.get("Authorization") || "").replace(/^Bearer /, "")); } catch (e) { return json({ error: "auth" }, 401, h); }
       if (!ADMINS.includes(from)) return json({ error: "admin" }, 403, h);
-      try { if (P === "/tt-week") return json(await ttWeek(env), 200, h); let b; try { b = await req.json(); } catch (e) { return json({ error: "body" }, 400, h); } return json(await ttValidate(env, b), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); }
+      try { if (P === "/tt-week") return json(await ttWeek(env), 200, h);
+        if (P === "/tt-now") { const b = await req.json(), q = await loadQueue(Date.now()), it = q.find((e) => e.date === b.date && e.url === b.url && e.tiktok); if (!it) return json({ error: "publication introuvable" }, 400, h); const x = b.set || {}; if (!["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"].includes(x.privacy)) return json({ error: "choisissez qui peut voir" }, 400, h); return json(await ttPost(env, it.tiktok, it.caption, { privacy: x.privacy, comment: !!x.comment, duet: !!x.duet, stitch: !!x.stitch, brand: !!x.brand }), 200, h); } let b; try { b = await req.json(); } catch (e) { return json({ error: "body" }, 400, h); } return json(await ttValidate(env, b), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); }
     }
     if (P === "/tt-status" || P === "/tt-post") {
       if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
