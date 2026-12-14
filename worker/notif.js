@@ -290,7 +290,7 @@ async function ttStateOk(env, st) { const [t, s] = String(st || "").split("."); 
 async function ttSave(env, o) {
   const tok = await googleToken(env), f = {};
   for (const k in o) f[k] = typeof o[k] === "number" ? { integerValue: String(Math.round(o[k])) } : { stringValue: String(o[k]) };
-  const r = await fetch(FS + "/robot/tiktok", { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: f }) });
+  const r = await fetch(FS + "/robot/tiktok?" + Object.keys(o).map((k) => "updateMask.fieldPaths=" + k).join("&"), { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: f }) });
   if (!r.ok) throw new Error("save " + r.status);
 }
 async function ttTokenCall(env, params) {
@@ -375,13 +375,85 @@ async function ttQueue(env, ts) {
   }
 }
 
+/* Robot Instagram : répond à TOUS les commentaires (sans lien, sans préinscription), 20 à 60 min après, puis au passage horaire suivant.
+   Questions sans réponse sûre, critiques et spam : réponse polie + notification à l'admin. Déjà traités : Firestore robot/igcomments. */
+const IG_ME = "17841472021790334", GRAPH = "https://graph.facebook.com/v21.0/";
+const FM_FACTS = `Fit&Meet : application de rencontre et de partenaires d'entraînement réservée aux adhérents VÉRIFIÉS de salles de sport (fitness / musculation), partout en France. L'amour d'abord, ou un partenaire d'entraînement.
+- Chaque membre prouve son adhésion (photo du contrat ou de la carte, effacée juste après la vérification). Pas de faux profils.
+- Discrétion : les membres de sa propre salle restent floutés jusqu'à l'ouverture d'une discussion.
+- Like / match. Liker en retour est gratuit. Ouvrir une discussion coûte 1 crédit (pour les deux). 3 crédits offerts à l'inscription, puis 1 crédit offert chaque mois.
+- Tout le côté sport est gratuit : fil de la salle, défis du jour/semaine/mois, classement des salles, calendrier des séances, « Qui vient avec moi ? », événements, mode « sport seulement ».
+- Sécurité : blocage, signalement, détecteur d'insultes, selfie vérifié, « Ange gardien » pour un premier rendez-vous.
+- Options payantes : Boost 2,99 €, Shaker 1,49 €, avatar 3D 1,49 € ou 4,99 € tous les avatars.
+- Sortie : bientôt (pas de date annoncée). Abonnez-vous au compte pour être prévenu.
+- Gratuit pour les salles de sport partenaires.`;
+const hashN = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+function cleanReply(t) {
+  t = String(t || "").replace(/^["«\s]+|["»\s]+$/g, "").trim();
+  if (!t || t.length > 300 || /https?:|www\.|\.com|\.fr|\.io|pr[ée]-?inscri|lien en bio|link in bio/i.test(t)) return "";
+  return t;
+}
+async function aiReply(env, c, caption, recent) {
+  const sys = `Tu gères le compte Instagram officiel de Fit&Meet. Tu réponds à un commentaire comme une vraie personne de l'équipe : en français, court (1 à 2 phrases, 25 mots maximum), chaleureux, naturel, tutoiement, 0 à 2 émojis, jamais deux fois la même formule. N'écris jamais de lien, n'invite jamais à se préinscrire, ne parle pas de « lien en bio », n'invente rien. Utilise SEULEMENT ces informations vraies :\n${FM_FACTS}\nSi on te pose une question dont la réponse n'est pas dans ces informations, réponds avec humour léger que l'équipe en dira plus très bientôt, et mets "unsure": true. Critique ou message désagréable : réponds calmement et poliment, sans te justifier longuement, jamais de dispute. Spam, arnaque ou insulte : une réponse neutre très courte. Si le commentaire répond à un sondage (A, B, C, D...), réagis à son choix avec humour en lien avec la publication.\nÉvite de répéter ces réponses déjà envoyées : ${recent.slice(-12).map((r) => "« " + r + " »").join(" ; ") || "aucune"}.\nRéponds UNIQUEMENT en JSON : {"cat":"simple|question|critique|spam","reply":"...","unsure":false}`;
+  const user = `Publication : « ${String(caption || "").slice(0, 600)} »\nCommentaire de @${c.username} : « ${String(c.text || "").slice(0, 500)} »`;
+  const r = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", { messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_tokens: 200, temperature: 0.8 });
+  const raw = typeof r.response === "string" ? r.response : JSON.stringify(r.response || "");
+  let o = {}; try { o = typeof r.response === "object" && r.response ? r.response : JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)); } catch (e) { o = {}; }
+  const cat = ["simple", "question", "critique", "spam"].includes(o.cat) ? o.cat : "simple";
+  let reply = cleanReply(o.reply);
+  let unsure = !!o.unsure;
+  if (!reply) {
+    const F = { question: ["Bonne question ! On t'en dit plus très bientôt 😉", "On garde encore un peu le suspense, réponse très bientôt 😉"], critique: ["Merci pour ton retour, on en prend note 🙏", "Merci de nous l'avoir dit, on en tient compte 🙏"], spam: ["👋", "Bonne journée 🙂"], simple: ["Merci pour ton message 🙏", "Merci à toi ! 💪", "Merci, ça fait plaisir ❤️", "Trop sympa, merci 🙌"] }[cat];
+    reply = F[hashN(c.id) % F.length]; if (cat === "question") unsure = true;
+  }
+  return { cat, reply, unsure };
+}
+async function igComments(env, ts, dry) {
+  if (!env.IG_TOKEN || !env.AI || !env.SA_KEY) return { skip: true };
+  const tk = encodeURIComponent(env.IG_TOKEN), now = ts || Date.now();
+  const me = await (await fetch(GRAPH + IG_ME + "?fields=username&access_token=" + tk)).json();
+  const myName = me.username || "fitandmeet.official";
+  const d = await (await fetch(GRAPH + IG_ME + "/media?limit=25&fields=id,caption,permalink,timestamp,comments.limit(50){id,text,username,timestamp,replies{username}}&access_token=" + tk)).json();
+  if (d.error) return { error: d.error.message || d.error };
+  const tok = await googleToken(env), st = (await getDoc(tok, "robot/igcomments")) || {};
+  if (!dry && st.on !== "oui") return { off: true };
+  let done = []; try { done = JSON.parse(st.ids || "[]"); } catch (e) {}
+  let recent = []; try { recent = JSON.parse(st.recent || "[]"); } catch (e) {}
+  const out = []; let n = 0;
+  for (const m of d.data || []) for (const c of (m.comments && m.comments.data) || []) {
+    if (n >= 8) break;
+    if (!c.id || c.username === myName || done.includes(c.id)) continue;
+    if (((c.replies && c.replies.data) || []).some((x) => x.username === myName)) { done.push(c.id); continue; }
+    const age = (now - Date.parse(c.timestamp)) / 60e3;
+    if (age > 60 * 24 * 30) continue;
+    if (!dry && age < 20 + (hashN(c.id) % 41)) continue;
+    const a = await aiReply(env, c, m.caption, recent); n++;
+    const item = { post: m.permalink, from: c.username, text: c.text, reply: a.reply, cat: a.cat, unsure: a.unsure };
+    if (!dry) {
+      const f = new URLSearchParams({ message: a.reply, access_token: env.IG_TOKEN });
+      const r = await (await fetch(GRAPH + c.id + "/replies", { method: "POST", body: f })).json();
+      item.posted = !!r.id; if (!r.id) item.err = r.error && r.error.message;
+      if (r.id) { done.push(c.id); recent.push(a.reply); }
+      if (r.id && (a.cat !== "simple" || a.unsure)) {
+        for (const ad of ADMINS) { const p = await getDoc(tok, "private/" + ad); if (p && (p.pushTokens || []).length) await sendTo(tok, ad, { title: "Instagram : commentaire à regarder", body: "@" + c.username + " : " + String(c.text || "").slice(0, 90) + " → réponse : " + a.reply.slice(0, 60), tag: "igc", url: m.permalink }, p.pushTokens); }
+      }
+    }
+    out.push(item);
+  }
+  if (!dry) {
+    const f = { ids: { stringValue: JSON.stringify(done.slice(-800)) }, recent: { stringValue: JSON.stringify(recent.slice(-30)) }, last_run: { integerValue: String(now) } };
+    await fetch(FS + "/robot/igcomments?updateMask.fieldPaths=ids&updateMask.fieldPaths=recent&updateMask.fieldPaths=last_run", { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: f }) });
+  }
+  return { me: myName, replies: out };
+}
+
 const ttTrim = (env) => (env.TIKTOK_KEY || env.TIKTOK_SECRET ? { ...env, TIKTOK_KEY: (env.TIKTOK_KEY || "").trim(), TIKTOK_SECRET: (env.TIKTOK_SECRET || "").trim() } : env);
 export default {
   async scheduled(event, env, ctx) {
     env = ttTrim(env);
     if (event.cron === "30 16,17 * * *") { const ts = event.scheduledTime || Date.now(); ctx.waitUntil(Promise.all([igQueue(env, ts), ttQueue(env, ts)])); return; }
     if (!env.SA_KEY) return;
-    const jobs = [angel(env)];
+    const jobs = [angel(env), igComments(env, event.scheduledTime || Date.now()).catch(() => null)];
     if (new Date(event.scheduledTime || Date.now()).getUTCHours() === 17) jobs.push(remind(env), remindLove(env));
     ctx.waitUntil(Promise.all(jobs));
   },
@@ -406,6 +478,12 @@ export default {
       if (!ADMINS.includes(from)) return json({ error: "admin" }, 403, h);
       try { if (P === "/tt-week") return json(await ttWeek(env), 200, h);
         if (P === "/tt-now") { const b = await req.json(), q = await loadQueue(Date.now()), it = q.find((e) => e.date === b.date && e.url === b.url && e.tiktok); if (!it) return json({ error: "publication introuvable" }, 400, h); const x = b.set || {}; if (!["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"].includes(x.privacy)) return json({ error: "choisissez qui peut voir" }, 400, h); return json(await ttPost(env, it.tiktok, it.caption, { privacy: x.privacy, comment: !!x.comment, duet: !!x.duet, stitch: !!x.stitch, brand: !!x.brand }), 200, h); } let b; try { b = await req.json(); } catch (e) { return json({ error: "body" }, 400, h); } return json(await ttValidate(env, b), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); }
+    }
+    if (P === "/ig-comments") {
+      if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
+      const on = new URL(req.url).searchParams.get("on");
+      if (on === "oui" || on === "non") { const tok = await googleToken(env); await fetch(FS + "/robot/igcomments?updateMask.fieldPaths=on", { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { on: { stringValue: on } } }) }); return json({ on }, 200, h); }
+      try { return json(await igComments(env, Date.now(), new URL(req.url).searchParams.get("dry") === "1"), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); }
     }
     if (P === "/tt-status" || P === "/tt-post") {
       if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
