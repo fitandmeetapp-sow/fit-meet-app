@@ -449,6 +449,23 @@ async function igComments(env, ts, dry, all) {
   return { me: myName, replies: out };
 }
 
+/* Supprimer les réponses déjà publiées par le robot (reconnues par leur texte, gardé dans robot/igcomments.recent), pour qu'il réponde à nouveau. */
+async function igRedo(env) {
+  const tk = encodeURIComponent(env.IG_TOKEN), tok = await googleToken(env), st = (await getDoc(tok, "robot/igcomments")) || {};
+  let done = [], recent = []; try { done = JSON.parse(st.ids || "[]"); recent = JSON.parse(st.recent || "[]"); } catch (e) {}
+  const me = (await (await fetch(GRAPH + IG_ME + "?fields=username&access_token=" + tk)).json()).username || "fitandmeet.official";
+  const d = await (await fetch(GRAPH + IG_ME + "/media?limit=25&fields=permalink,comments.limit(50){id,text,username,replies{id,username,text}}&access_token=" + tk)).json();
+  const out = [];
+  for (const m of d.data || []) for (const c of (m.comments && m.comments.data) || []) for (const r of (c.replies && c.replies.data) || []) {
+    if (r.username !== me || !recent.includes(r.text)) continue;
+    const x = await (await fetch(GRAPH + r.id + "?access_token=" + tk, { method: "DELETE" })).json();
+    out.push({ post: m.permalink, comment: c.text, deleted: r.text, ok: !!x.success, err: x.error && x.error.message });
+    if (x.success) done = done.filter((i) => i !== c.id);
+  }
+  await fetch(FS + "/robot/igcomments?updateMask.fieldPaths=ids&updateMask.fieldPaths=recent", { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { ids: { stringValue: JSON.stringify(done) }, recent: { stringValue: "[]" } } }) });
+  return out;
+}
+
 const ttTrim = (env) => (env.TIKTOK_KEY || env.TIKTOK_SECRET ? { ...env, TIKTOK_KEY: (env.TIKTOK_KEY || "").trim(), TIKTOK_SECRET: (env.TIKTOK_SECRET || "").trim() } : env);
 export default {
   async scheduled(event, env, ctx) {
@@ -483,6 +500,7 @@ export default {
     }
     if (P === "/ig-comments") {
       if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
+      if (new URL(req.url).searchParams.get("redo") === "1") { try { return json(await igRedo(env), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); } }
       const on = new URL(req.url).searchParams.get("on");
       if (on === "oui" || on === "non") { const tok = await googleToken(env); await fetch(FS + "/robot/igcomments?updateMask.fieldPaths=on", { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { on: { stringValue: on } } }) }); return json({ on }, 200, h); }
       try { return json(await igComments(env, Date.now(), new URL(req.url).searchParams.get("dry") === "1", new URL(req.url).searchParams.get("all") === "1"), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); }
