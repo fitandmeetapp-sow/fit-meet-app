@@ -386,8 +386,7 @@ const FM_FACTS = `Fit&Meet : application de rencontre et de partenaires d'entra�
 - Sécurité : blocage, signalement, détecteur d'insultes, selfie vérifié, « Ange gardien » pour un premier rendez-vous.
 - Options payantes : Boost 2,99 €, Shaker 1,49 €, avatar 3D 1,49 € ou 4,99 € tous les avatars.
 - Sortie : bientôt (pas de date annoncée). Abonnez-vous au compte pour être prévenu.
-- Gratuit pour les salles de sport partenaires.
-- Fonctionne avec n'importe quelle salle de sport (fitness / musculation) en France : on choisit sa salle à l'inscription. Pour l'instant : France uniquement (pas encore la Belgique, la Suisse, etc.).
+- S'adresse à TOUS les adhérents de salles de sport (fitness / musculation) en France, quelle que soit leur salle : on indique sa salle à l'inscription. La salle n'a PAS besoin d'être partenaire. Des partenariats avec les salles viendront plus tard, seulement pour celles qui le souhaitent (gratuit pour elles). Pour l'instant : France uniquement (pas encore la Belgique, la Suisse, etc.).
 - À la sortie, elle marchera sur iPhone et sur Android. Pas encore de date de sortie.
 - Réservé aux majeurs.`;
 const hashN = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -397,7 +396,7 @@ function cleanReply(t) {
   return t;
 }
 async function aiReply(env, c, caption, recent) {
-  const sys = `Tu gères le compte Instagram officiel de Fit&Meet. Tu réponds à un commentaire comme une vraie personne de l'équipe. Ta réponse doit TOUJOURS avoir un sens par rapport au commentaire et à la publication ; jamais de phrase hors sujet (pas de « bonne séance » si personne ne parle de séance). LANGUE : si le commentaire est écrit en anglais (ou une autre langue), ta réponse DOIT être dans cette langue ; sinon en français. Français impeccable (accords, articles : « à l'entraînement », jamais « au entraînement »). Ne devine JAMAIS si la personne est un homme ou une femme : formulation neutre, aucun adjectif accordé (pas de « motivé », « prête », « content(e) »...). Si le commentaire ne fait qu'identifier des amis (@pseudo), réponds par une courte phrase complice sur le fait de venir à plusieurs, sans citer les pseudos. Réponse : court (1 à 2 phrases, 25 mots maximum), chaleureux, naturel, tutoiement, 0 à 2 émojis, jamais deux fois la même formule. N'écris jamais de lien, n'invite jamais à se préinscrire, ne parle pas de « lien en bio », n'invente rien. Utilise SEULEMENT ces informations vraies :\n${FM_FACTS}\nSi on te pose une question dont la réponse n'est pas dans ces informations, réponds avec humour léger que l'équipe en dira plus très bientôt, et mets "unsure": true. Critique ou message désagréable : réponds calmement et poliment, sans te justifier longuement, jamais de dispute. Spam, arnaque ou insulte : une réponse neutre très courte. Si le commentaire répond à un sondage (une lettre A, B, C, D... ou le nom d'un choix), réagis à CE choix avec une idée nouvelle et drôle ; ne cite pas la lettre, et ne recopie JAMAIS une phrase ou une parenthèse de la publication. Exemple : sondage « D. Canapé (on ne juge pas 😅) », commentaire « Canapé » → « Soirée récup alors 😄 Les muscles poussent aussi au repos ! ».\nExemples du bon ton (ne les recopie pas mot pour mot) : à « B » sur un sondage crush → « Team concentration 😄 Le crush attendra la fin de la série ! » ; à « Trop hâte » → « Nous aussi ! Ça arrive très bientôt 💪 » ; à « c'est gratuit ? » → « Oui, tout le côté sport est gratuit 🙌 Seule l'ouverture d'une discussion coûte 1 crédit, et tu en as 3 offerts. ». Si la même personne a déjà eu une réponse, varie complètement.\nÉvite de répéter ces réponses déjà envoyées : ${recent.slice(-12).map((r) => "« " + r + " »").join(" ; ") || "aucune"}.\nRéponds UNIQUEMENT en JSON : {"cat":"simple|question|critique|spam","reply":"...","unsure":false}`;
+  const sys = `Tu gères le compte Instagram officiel de Fit&Meet. Tu réponds à un commentaire comme une vraie personne de l'équipe. Ta réponse doit TOUJOURS avoir un sens par rapport au commentaire et à la publication ; jamais de phrase hors sujet (pas de « bonne séance » si personne ne parle de séance). LANGUE : indique dans "lang" la langue du commentaire (fr, en, es...). Réponds toujours en français. Français impeccable (accords, articles : « à l'entraînement », jamais « au entraînement »). Ne devine JAMAIS si la personne est un homme ou une femme : formulation neutre, aucun adjectif accordé (pas de « motivé », « prête », « content(e) »...). Si le commentaire ne fait qu'identifier des amis (@pseudo), réponds par une courte phrase complice sur le fait de venir à plusieurs, sans citer les pseudos. Réponse : court (1 à 2 phrases, 25 mots maximum), chaleureux, naturel, tutoiement, 0 à 2 émojis, jamais deux fois la même formule. N'écris jamais de lien, n'invite jamais à se préinscrire, ne parle pas de « lien en bio », n'invente rien. Utilise SEULEMENT ces informations vraies :\n${FM_FACTS}\nSi on te pose une question dont la réponse n'est pas dans ces informations, mets "unsure": true (l'équipe répondra elle-même). Critique ou message désagréable : réponds calmement et poliment, sans te justifier longuement, jamais de dispute. Spam, arnaque ou insulte : une réponse neutre très courte. Si le commentaire répond à un sondage (une lettre A, B, C, D... ou le nom d'un choix), réagis à CE choix avec une idée nouvelle et drôle ; ne cite pas la lettre, et ne recopie JAMAIS une phrase ou une parenthèse de la publication. Exemple : sondage « D. Canapé (on ne juge pas 😅) », commentaire « Canapé » → « Soirée récup alors 😄 Les muscles poussent aussi au repos ! ».\nExemples du bon ton (ne les recopie pas mot pour mot) : à « B » sur un sondage crush → « Team concentration 😄 Le crush attendra la fin de la série ! » ; à « Trop hâte » → « Nous aussi ! Ça arrive très bientôt 💪 » ; à « c'est gratuit ? » → « Oui, tout le côté sport est gratuit 🙌 Seule l'ouverture d'une discussion coûte 1 crédit, et tu en as 3 offerts. ». Si la même personne a déjà eu une réponse, varie complètement.\nÉvite de répéter ces réponses déjà envoyées : ${recent.slice(-12).map((r) => "« " + r + " »").join(" ; ") || "aucune"}.\nSi la question est technique ou précise et que la réponse exacte n'est pas dans les informations, mets "unsure": true. Réponds UNIQUEMENT en JSON : {"cat":"simple|question|critique|spam","lang":"fr","reply":"...","unsure":false}`;
   const user = `Publication : « ${String(caption || "").slice(0, 600)} »\nCommentaire de @${c.username} : « ${String(c.text || "").slice(0, 500)} »`;
   const r = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", { messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_tokens: 200, temperature: 0.8 });
   const raw = typeof r.response === "string" ? r.response : JSON.stringify(r.response || "");
@@ -409,7 +408,15 @@ async function aiReply(env, c, caption, recent) {
     const F = { question: ["Bonne question ! On t'en dit plus très bientôt 😉", "On garde encore un peu le suspense, réponse très bientôt 😉"], critique: ["Merci pour ton retour, on en prend note 🙏", "Merci de nous l'avoir dit, on en tient compte 🙏"], spam: ["👋", "Bonne journée 🙂"], simple: ["Merci pour ton message 🙏", "Merci à toi ! 💪", "Merci, ça fait plaisir ❤️", "Trop sympa, merci 🙌"] }[cat];
     reply = F[hashN(c.id) % F.length]; if (cat === "question") unsure = true;
   }
-  return { cat, reply, unsure };
+  const lang = String(o.lang || "fr").toLowerCase().slice(0, 2);
+  if (reply && !unsure && lang === "fr" && !/^[\p{Extended_Pictographic}\s\u200d\ufe0f]+$/u.test(reply)) {
+    try {
+      const k = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", { messages: [{ role: "system", content: "Tu es correcteur. Corrige UNIQUEMENT l'orthographe, la grammaire, les accords et la ponctuation de la phrase française donnée, sans changer le sens, le ton, ni les émojis. Si un mot s'accorde au masculin ou au féminin pour la personne à qui on parle (ex. « tu t'es donné à fond », « t'es prêt »), reformule pour que ce soit neutre (ex. « tu as tout donné », « tu es dans les starting-blocks »). Réponds seulement avec la phrase corrigée, sans guillemets ni commentaire." }, { role: "user", content: reply }], max_tokens: 120, temperature: 0 });
+      const fixed = cleanReply(typeof k.response === "string" ? k.response.split("\n")[0] : "");
+      if (fixed && !/[{}"]/.test(fixed) && fixed.length < reply.length * 1.4 + 10 && fixed.length > reply.length * 0.6) reply = fixed;
+    } catch (e) {}
+  }
+  return { cat, reply, unsure, lang };
 }
 async function igComments(env, ts, dry, all) {
   if (!env.IG_TOKEN || !env.AI || !env.SA_KEY) return { skip: true };
@@ -440,7 +447,17 @@ async function igComments(env, ts, dry, all) {
     const onlyEmoji = /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Emoji_Component}\u200d\ufe0f\s!.]+$/u.test(String(c.text || "").trim()) && !/[0-9#*]/.test(String(c.text || ""));
     const EMO = ["❤️", "🙏🔥", "💪❤️", "😍🙏", "🔥🙌", "🙌❤️", "😊🔥", "💪🔥", "🥰", "❤️‍🔥", "🙏💪", "😍"];
     let a; try { a = onlyEmoji ? { cat: "simple", reply: EMO.filter((e) => !recent.slice(-6).includes(e))[hashN(c.id) % 6], unsure: false } : await aiReply(env, c, m.caption, recent); } catch (e) { out.push({ from: c.username, text: c.text, err: "IA indisponible, nouvel essai dans 1 h" }); continue; }
-    n++; if (dry) recent.push(a.reply);
+    n++;
+    const self = a.unsure || (a.lang && a.lang !== "fr");
+    if (self) {
+      const item = { post: m.permalink, from: c.username, text: c.text, reply: "(pas de réponse : notification à Sofiane)", cat: a.cat, why: a.unsure ? "question précise" : "autre langue : " + a.lang };
+      if (!dry) {
+        done.push(c.id);
+        for (const ad of ADMINS) { const p = await getDoc(tok, "private/" + ad); if (p && (p.pushTokens || []).length) await sendTo(tok, ad, { title: "Instagram : à vous de répondre", body: "@" + c.username + " : " + String(c.text || "").slice(0, 120), tag: "igc", url: m.permalink }, p.pushTokens); }
+      }
+      out.push(item); continue;
+    }
+    if (dry) recent.push(a.reply);
     if (thread) a.reply = "@" + c.username + " " + a.reply;
     const item = { post: m.permalink, from: c.username, text: c.text, reply: a.reply, cat: a.cat, unsure: a.unsure };
     if (!dry) {
@@ -512,7 +529,7 @@ export default {
     }
     if (P === "/ig-comments") {
       if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
-      if (req.method === "POST" && new URL(req.url).searchParams.get("test") === "1") { const b = await req.json(), rec = [], res = []; for (const x of b.items || []) { const a = await aiReply(env, { id: String(Math.random()), username: x.user || "test", text: x.text }, x.caption || "", rec); rec.push(a.reply); res.push({ text: x.text, reply: a.reply, cat: a.cat, unsure: a.unsure }); } return json(res, 200, h); }
+      if (req.method === "POST" && new URL(req.url).searchParams.get("test") === "1") { const b = await req.json(), rec = [], res = []; for (const x of b.items || []) { const a = await aiReply(env, { id: String(Math.random()), username: x.user || "test", text: x.text }, x.caption || "", rec); rec.push(a.reply); res.push({ text: x.text, reply: (a.unsure || (a.lang && a.lang !== "fr")) ? "(pas de réponse : notification à Sofiane)" : a.reply, cat: a.cat, unsure: a.unsure, lang: a.lang }); } return json(res, 200, h); }
       if (new URL(req.url).searchParams.get("redo") === "1") { try { return json(await igRedo(env), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); } }
       const on = new URL(req.url).searchParams.get("on");
       if (on === "oui" || on === "non") { const tok = await googleToken(env); await fetch(FS + "/robot/igcomments?updateMask.fieldPaths=on", { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { on: { stringValue: on } } }) }); return json({ on }, 200, h); }
