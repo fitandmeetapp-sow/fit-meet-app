@@ -386,7 +386,10 @@ const FM_FACTS = `Fit&Meet : application de rencontre et de partenaires d'entra�
 - Sécurité : blocage, signalement, détecteur d'insultes, selfie vérifié, « Ange gardien » pour un premier rendez-vous.
 - Options payantes : Boost 2,99 €, Shaker 1,49 €, avatar 3D 1,49 € ou 4,99 € tous les avatars.
 - Sortie : bientôt (pas de date annoncée). Abonnez-vous au compte pour être prévenu.
-- Gratuit pour les salles de sport partenaires.`;
+- Gratuit pour les salles de sport partenaires.
+- Fonctionne avec n'importe quelle salle de sport (fitness / musculation) en France : on choisit sa salle à l'inscription. Pour l'instant : France uniquement (pas encore la Belgique, la Suisse, etc.).
+- À la sortie, elle marchera sur iPhone et sur Android. Pas encore de date de sortie.
+- Réservé aux majeurs.`;
 const hashN = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 function cleanReply(t) {
   t = String(t || "").replace(/^["«\s]+|["»\s]+$/g, "").trim();
@@ -394,7 +397,7 @@ function cleanReply(t) {
   return t;
 }
 async function aiReply(env, c, caption, recent) {
-  const sys = `Tu gères le compte Instagram officiel de Fit&Meet. Tu réponds à un commentaire comme une vraie personne de l'équipe. Ta réponse doit TOUJOURS avoir un sens par rapport au commentaire et à la publication ; jamais de phrase hors sujet (pas de « bonne séance » si personne ne parle de séance). Réponse : en français, court (1 à 2 phrases, 25 mots maximum), chaleureux, naturel, tutoiement, 0 à 2 émojis, jamais deux fois la même formule. N'écris jamais de lien, n'invite jamais à se préinscrire, ne parle pas de « lien en bio », n'invente rien. Utilise SEULEMENT ces informations vraies :\n${FM_FACTS}\nSi on te pose une question dont la réponse n'est pas dans ces informations, réponds avec humour léger que l'équipe en dira plus très bientôt, et mets "unsure": true. Critique ou message désagréable : réponds calmement et poliment, sans te justifier longuement, jamais de dispute. Spam, arnaque ou insulte : une réponse neutre très courte. Si le commentaire répond à un sondage (une lettre A, B, C, D... ou le nom d'un choix), réagis à CE choix avec une idée nouvelle et drôle ; ne cite pas la lettre, et ne recopie JAMAIS une phrase ou une parenthèse de la publication. Exemple : sondage « D. Canapé (on ne juge pas 😅) », commentaire « Canapé » → « Soirée récup alors 😄 Les muscles poussent aussi au repos ! ».\nExemples du bon ton (ne les recopie pas mot pour mot) : à « B » sur un sondage crush → « Team concentration 😄 Le crush attendra la fin de la série ! » ; à « Trop hâte » → « Nous aussi ! Ça arrive très bientôt 💪 » ; à « c'est gratuit ? » → « Oui, tout le côté sport est gratuit 🙌 Seule l'ouverture d'une discussion coûte 1 crédit, et tu en as 3 offerts. ». Si la même personne a déjà eu une réponse, varie complètement.\nÉvite de répéter ces réponses déjà envoyées : ${recent.slice(-12).map((r) => "« " + r + " »").join(" ; ") || "aucune"}.\nRéponds UNIQUEMENT en JSON : {"cat":"simple|question|critique|spam","reply":"...","unsure":false}`;
+  const sys = `Tu gères le compte Instagram officiel de Fit&Meet. Tu réponds à un commentaire comme une vraie personne de l'équipe. Ta réponse doit TOUJOURS avoir un sens par rapport au commentaire et à la publication ; jamais de phrase hors sujet (pas de « bonne séance » si personne ne parle de séance). LANGUE : si le commentaire est écrit en anglais (ou une autre langue), ta réponse DOIT être dans cette langue ; sinon en français. Français impeccable (accords, articles : « à l'entraînement », jamais « au entraînement »). Ne devine JAMAIS si la personne est un homme ou une femme : formulation neutre, aucun adjectif accordé (pas de « motivé », « prête », « content(e) »...). Si le commentaire ne fait qu'identifier des amis (@pseudo), réponds par une courte phrase complice sur le fait de venir à plusieurs, sans citer les pseudos. Réponse : court (1 à 2 phrases, 25 mots maximum), chaleureux, naturel, tutoiement, 0 à 2 émojis, jamais deux fois la même formule. N'écris jamais de lien, n'invite jamais à se préinscrire, ne parle pas de « lien en bio », n'invente rien. Utilise SEULEMENT ces informations vraies :\n${FM_FACTS}\nSi on te pose une question dont la réponse n'est pas dans ces informations, réponds avec humour léger que l'équipe en dira plus très bientôt, et mets "unsure": true. Critique ou message désagréable : réponds calmement et poliment, sans te justifier longuement, jamais de dispute. Spam, arnaque ou insulte : une réponse neutre très courte. Si le commentaire répond à un sondage (une lettre A, B, C, D... ou le nom d'un choix), réagis à CE choix avec une idée nouvelle et drôle ; ne cite pas la lettre, et ne recopie JAMAIS une phrase ou une parenthèse de la publication. Exemple : sondage « D. Canapé (on ne juge pas 😅) », commentaire « Canapé » → « Soirée récup alors 😄 Les muscles poussent aussi au repos ! ».\nExemples du bon ton (ne les recopie pas mot pour mot) : à « B » sur un sondage crush → « Team concentration 😄 Le crush attendra la fin de la série ! » ; à « Trop hâte » → « Nous aussi ! Ça arrive très bientôt 💪 » ; à « c'est gratuit ? » → « Oui, tout le côté sport est gratuit 🙌 Seule l'ouverture d'une discussion coûte 1 crédit, et tu en as 3 offerts. ». Si la même personne a déjà eu une réponse, varie complètement.\nÉvite de répéter ces réponses déjà envoyées : ${recent.slice(-12).map((r) => "« " + r + " »").join(" ; ") || "aucune"}.\nRéponds UNIQUEMENT en JSON : {"cat":"simple|question|critique|spam","reply":"...","unsure":false}`;
   const user = `Publication : « ${String(caption || "").slice(0, 600)} »\nCommentaire de @${c.username} : « ${String(c.text || "").slice(0, 500)} »`;
   const r = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", { messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_tokens: 200, temperature: 0.8 });
   const raw = typeof r.response === "string" ? r.response : JSON.stringify(r.response || "");
@@ -413,27 +416,36 @@ async function igComments(env, ts, dry, all) {
   const tk = encodeURIComponent(env.IG_TOKEN), now = ts || Date.now();
   const me = await (await fetch(GRAPH + IG_ME + "?fields=username&access_token=" + tk)).json();
   const myName = me.username || "fitandmeet.official";
-  const d = await (await fetch(GRAPH + IG_ME + "/media?limit=25&fields=id,caption,permalink,timestamp,comments.limit(50){id,text,username,timestamp,replies{username}}&access_token=" + tk)).json();
+  const d = await (await fetch(GRAPH + IG_ME + "/media?limit=25&fields=id,caption,permalink,timestamp,comments.limit(50){id,text,username,timestamp,replies{id,username,text,timestamp}}&access_token=" + tk)).json();
   if (d.error) return { error: d.error.message || d.error };
   const tok = await googleToken(env), st = (await getDoc(tok, "robot/igcomments")) || {};
   if (!dry && st.on !== "oui") return { off: true };
   let done = []; try { done = JSON.parse(st.ids || "[]"); } catch (e) {}
   let recent = []; try { recent = JSON.parse(st.recent || "[]"); } catch (e) {}
   const out = []; let n = 0;
-  for (const m of d.data || []) for (const c of (m.comments && m.comments.data) || []) {
+  /* Chaque commentaire principal, puis chaque réponse d'une autre personne dans la conversation, qui arrive après notre dernière réponse. */
+  const todo = [];
+  for (const m of d.data || []) for (const top of (m.comments && m.comments.data) || []) {
+    const reps = ((top.replies && top.replies.data) || []).slice().sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+    const mine = reps.filter((x) => x.username === myName), lastMine = mine.length ? Date.parse(mine[mine.length - 1].timestamp) : 0;
+    if (top.username !== myName) { if (mine.length) { if (!done.includes(top.id)) done.push(top.id); } else todo.push({ m, c: top, parent: top.id }); }
+    for (const r of reps) if (r.username !== myName && Date.parse(r.timestamp) > lastMine && !done.includes(r.id)) todo.push({ m, c: r, parent: top.id, thread: true });
+  }
+  for (const { m, c, parent, thread } of todo) {
     if (n >= 8) break;
-    if (!c.id || c.username === myName || done.includes(c.id)) continue;
-    if (((c.replies && c.replies.data) || []).some((x) => x.username === myName)) { done.push(c.id); continue; }
+    if (!c.id || done.includes(c.id)) continue;
     const age = (now - Date.parse(c.timestamp)) / 60e3;
     if (age > 60 * 24 * 30 && !(dry && all)) continue;
     if (!dry && age < 20 + (hashN(c.id) % 41)) continue;
     const onlyEmoji = /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Emoji_Component}\u200d\ufe0f\s!.]+$/u.test(String(c.text || "").trim()) && !/[0-9#*]/.test(String(c.text || ""));
     const EMO = ["❤️", "🙏🔥", "💪❤️", "😍🙏", "🔥🙌", "🙌❤️", "😊🔥", "💪🔥", "🥰", "❤️‍🔥", "🙏💪", "😍"];
-    const a = onlyEmoji ? { cat: "simple", reply: EMO.filter((e) => !recent.slice(-6).includes(e))[hashN(c.id) % 6], unsure: false } : await aiReply(env, c, m.caption, recent); n++; if (dry) recent.push(a.reply);
+    let a; try { a = onlyEmoji ? { cat: "simple", reply: EMO.filter((e) => !recent.slice(-6).includes(e))[hashN(c.id) % 6], unsure: false } : await aiReply(env, c, m.caption, recent); } catch (e) { out.push({ from: c.username, text: c.text, err: "IA indisponible, nouvel essai dans 1 h" }); continue; }
+    n++; if (dry) recent.push(a.reply);
+    if (thread) a.reply = "@" + c.username + " " + a.reply;
     const item = { post: m.permalink, from: c.username, text: c.text, reply: a.reply, cat: a.cat, unsure: a.unsure };
     if (!dry) {
       const f = new URLSearchParams({ message: a.reply, access_token: env.IG_TOKEN });
-      const r = await (await fetch(GRAPH + c.id + "/replies", { method: "POST", body: f })).json();
+      const r = await (await fetch(GRAPH + parent + "/replies", { method: "POST", body: f })).json();
       item.posted = !!r.id; if (!r.id) item.err = r.error && r.error.message;
       if (r.id) { done.push(c.id); recent.push(a.reply); }
       if (r.id && (a.cat !== "simple" || a.unsure)) {
@@ -500,6 +512,7 @@ export default {
     }
     if (P === "/ig-comments") {
       if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
+      if (req.method === "POST" && new URL(req.url).searchParams.get("test") === "1") { const b = await req.json(), rec = [], res = []; for (const x of b.items || []) { const a = await aiReply(env, { id: String(Math.random()), username: x.user || "test", text: x.text }, x.caption || "", rec); rec.push(a.reply); res.push({ text: x.text, reply: a.reply, cat: a.cat, unsure: a.unsure }); } return json(res, 200, h); }
       if (new URL(req.url).searchParams.get("redo") === "1") { try { return json(await igRedo(env), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); } }
       const on = new URL(req.url).searchParams.get("on");
       if (on === "oui" || on === "non") { const tok = await googleToken(env); await fetch(FS + "/robot/igcomments?updateMask.fieldPaths=on", { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { on: { stringValue: on } } }) }); return json({ on }, 200, h); }
