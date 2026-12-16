@@ -532,10 +532,10 @@ async function champ(env, ts, dry, min) {
   const old = await getDoc(tok, `events/champ_${mk}`);
   let oldL = []; try { oldL = JSON.parse((old && old.L) || "[]"); } catch (e) {}
   const L = await champCalc(tok, mk, now, dry ? min : 3); out.L = L.map((x) => [x.n, x.c, x.s, x.u]);
-  if (!dry && (old || L.length)) {
-    await champSave(tok, mk, L, false);
+  if (!dry) {
+    if (old || L.length) await champSave(tok, mk, L, false);
     // Notification quand la salle gagne des places (au plus 1 fois par semaine par membre).
-    if (old) { const before = {}; oldL.forEach((x, i) => { before[x[0]] = i + 1; });
+    if (old && L.length) { const before = {}; oldL.forEach((x, i) => { before[x[0]] = i + 1; });
       for (let i = 0; i < L.length && out.sent < 200; i++) { const was = before[L[i].g]; if (!was || was <= i + 1) continue;
         for (const uid of L[i].ids) out.sent += await champPush(tok, uid, `Votre salle monte à la ${i + 1}${i ? "e" : "re"} place du championnat des défis ! Continuez 💪`, true, now); } }
     // Résultats du mois précédent (une seule fois, seulement si le championnat tournait déjà ce mois-là).
