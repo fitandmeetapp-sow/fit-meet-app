@@ -495,13 +495,67 @@ async function igRedo(env) {
   return out;
 }
 
+
+// Championnat des défis entre salles : score = moyenne des points des 10 meilleurs membres (3 minimum), calculé toutes les heures.
+const mkP = (ts) => parisDay(ts).day.slice(0, 7);
+const prevMkP = (mk) => { const [y, m] = mk.split("-").map(Number); return m === 1 ? (y - 1) + "-12" : y + "-" + String(m - 1).padStart(2, "0"); };
+async function champCalc(tok, mk, now, min) {
+  const a = await query(tok, { from: [{ collectionId: "users" }], where: { fieldFilter: { field: { fieldPath: "dm" }, op: "EQUAL", value: { stringValue: mk } } }, limit: 5000 });
+  const b = await query(tok, { from: [{ collectionId: "users" }], where: { fieldFilter: { field: { fieldPath: "dPm" }, op: "EQUAL", value: { stringValue: mk } } }, limit: 5000 });
+  const G = {}, seen = {};
+  for (const [rows, f] of [[a, "dpts"], [b, "dPp"]]) for (const u of rows) {
+    if (seen[u._id] || !u.gym || u.banned || u.verified === false || (u.dban || 0) > now) continue;
+    const p = Number(u[f] || 0); if (p <= 0) continue; seen[u._id] = 1;
+    const g = G[u.gym] || (G[u.gym] = { n: u.gymName || "", c: u.gymCity || "", P: [] }); g.P.push([p, u._id]);
+  }
+  const L = [];
+  for (const k in G) { const P = G[k].P.sort((x, y) => y[0] - x[0]); if (P.length < (min || 3)) continue; const t = P.slice(0, 10);
+    L.push({ g: k, n: G[k].n, c: G[k].c, s: Math.round(t.reduce((x, y) => x + y[0], 0) / t.length * 10) / 10, u: P.length, ids: P.map((x) => x[1]) }); }
+  return L.sort((x, y) => y.s - x.s);
+}
+async function champSave(tok, mk, L, fin) {
+  const fields = { kind: { stringValue: "champ" }, m: { stringValue: mk }, fin: { booleanValue: !!fin }, ts: { integerValue: String(Date.now()) },
+    L: { stringValue: JSON.stringify(L.slice(0, 400).map((x) => [x.g, x.n, x.c, x.s, x.u])) } };
+  const r = await fetch(FS + `/events/champ_${mk}?updateMask.fieldPaths=kind&updateMask.fieldPaths=m&updateMask.fieldPaths=fin&updateMask.fieldPaths=ts&updateMask.fieldPaths=L`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields }) });
+  if (!r.ok) throw new Error("champ save " + r.status);
+}
+async function champPush(tok, uid, body, weekly, now) {
+  const p = await getDoc(tok, `private/${uid}`); if (!p || !(p.pushTokens || []).length) return 0;
+  if (weekly && now - (p.cRankAt || 0) < 7 * DAY) return 0;
+  await sendTo(tok, uid, { title: "Fit&Meet", body, tag: "champ", url: "./" }, p.pushTokens);
+  if (weekly) await patchPriv(tok, uid, "cRankAt", now);
+  return 1;
+}
+const MOISF = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+async function champ(env, ts, dry, min) {
+  const tok = await googleToken(env), now = Date.now(), mk = mkP(ts || now), pm = prevMkP(mk), out = { mk, sent: 0 };
+  const old = await getDoc(tok, `events/champ_${mk}`);
+  let oldL = []; try { oldL = JSON.parse((old && old.L) || "[]"); } catch (e) {}
+  const L = await champCalc(tok, mk, now, dry ? min : 3); out.L = L.map((x) => [x.n, x.c, x.s, x.u]);
+  if (!dry) {
+    await champSave(tok, mk, L, false);
+    // Notification quand la salle gagne des places (au plus 1 fois par semaine par membre).
+    if (old) { const before = {}; oldL.forEach((x, i) => { before[x[0]] = i + 1; });
+      for (let i = 0; i < L.length && out.sent < 200; i++) { const was = before[L[i].g]; if (!was || was <= i + 1) continue;
+        for (const uid of L[i].ids) out.sent += await champPush(tok, uid, `Votre salle monte à la ${i + 1}${i ? "e" : "re"} place du championnat des défis ! Continuez 💪`, true, now); } }
+    // Résultats du mois précédent (une seule fois, seulement si le championnat tournait déjà ce mois-là).
+    const prev = await getDoc(tok, `events/champ_${pm}`);
+    if (prev && !prev.fin) { const P = await champCalc(tok, pm, now); await champSave(tok, pm, P, true);
+      const mois = MOISF[Number(pm.slice(5)) - 1];
+      for (let i = 0; i < P.length && out.sent < 400; i++) for (const uid of P[i].ids)
+        out.sent += await champPush(tok, uid, i === 0 ? `Votre salle est championne de France de ${mois} ! 🏆 Vous gagnez le badge « Salle championne » pour tout le mois.` : `Résultats du championnat de ${mois} : votre salle termine ${i + 1}e. Nouveau championnat ce mois-ci, à vous de jouer !`, false, now);
+      out.fin = pm; }
+  }
+  return out;
+}
+
 const ttTrim = (env) => (env.TIKTOK_KEY || env.TIKTOK_SECRET ? { ...env, TIKTOK_KEY: (env.TIKTOK_KEY || "").trim(), TIKTOK_SECRET: (env.TIKTOK_SECRET || "").trim() } : env);
 export default {
   async scheduled(event, env, ctx) {
     env = ttTrim(env);
     if (event.cron === "30 16,17 * * *") { const ts = event.scheduledTime || Date.now(); ctx.waitUntil(Promise.all([igQueue(env, ts), ttQueue(env, ts)])); return; }
     if (!env.SA_KEY) return;
-    const jobs = [angel(env), igComments(env, event.scheduledTime || Date.now()).catch(() => null)];
+    const jobs = [angel(env), igComments(env, event.scheduledTime || Date.now()).catch(() => null), champ(env, event.scheduledTime || Date.now()).catch(() => null)];
     if (new Date(event.scheduledTime || Date.now()).getUTCHours() === 17) jobs.push(remind(env), remindLove(env));
     ctx.waitUntil(Promise.all(jobs));
   },
@@ -526,6 +580,11 @@ export default {
       if (!ADMINS.includes(from)) return json({ error: "admin" }, 403, h);
       try { if (P === "/tt-week") return json(await ttWeek(env), 200, h);
         if (P === "/tt-now") { const b = await req.json(), q = await loadQueue(Date.now()), it = q.find((e) => e.date === b.date && e.url === b.url && e.tiktok); if (!it) return json({ error: "publication introuvable" }, 400, h); const x = b.set || {}; if (!["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"].includes(x.privacy)) return json({ error: "choisissez qui peut voir" }, 400, h); return json(await ttPost(env, it.tiktok, it.caption, { privacy: x.privacy, comment: !!x.comment, duet: !!x.duet, stitch: !!x.stitch, brand: !!x.brand }), 200, h); } let b; try { b = await req.json(); } catch (e) { return json({ error: "body" }, 400, h); } return json(await ttValidate(env, b), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); }
+    }
+    if (P === "/champ") {
+      if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
+      const q = new URL(req.url).searchParams;
+      try { return json(await champ(env, q.get("ts") ? Number(q.get("ts")) : Date.now(), q.get("dry") === "1", Number(q.get("min") || 3)), 200, h); } catch (e) { return json({ error: String(e.message || e) }, 500, h); }
     }
     if (P === "/ig-comments") {
       if (!env.GEN_KEY || req.headers.get("X-Gen-Key") !== env.GEN_KEY) return json({ error: "cle" }, 403, h);
