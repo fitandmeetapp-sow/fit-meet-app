@@ -532,7 +532,7 @@ async function champ(env, ts, dry, min) {
   const old = await getDoc(tok, `events/champ_${mk}`);
   let oldL = []; try { oldL = JSON.parse((old && old.L) || "[]"); } catch (e) {}
   const L = await champCalc(tok, mk, now, dry ? min : 3); out.L = L.map((x) => [x.n, x.c, x.s, x.u]);
-  if (!dry) {
+  if (!dry && (old || L.length)) {
     await champSave(tok, mk, L, false);
     // Notification quand la salle gagne des places (au plus 1 fois par semaine par membre).
     if (old) { const before = {}; oldL.forEach((x, i) => { before[x[0]] = i + 1; });
