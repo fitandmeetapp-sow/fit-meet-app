@@ -553,7 +553,7 @@ const ttTrim = (env) => (env.TIKTOK_KEY || env.TIKTOK_SECRET ? { ...env, TIKTOK_
 export default {
   async scheduled(event, env, ctx) {
     env = ttTrim(env);
-    if (event.cron === "30 16,17 * * *") { const ts = event.scheduledTime || Date.now(); ctx.waitUntil(Promise.all([igQueue(env, ts), ttQueue(env, ts)])); return; }
+    if (event.cron === "30 16,17 * * *") { const ts = event.scheduledTime || Date.now(); ctx.waitUntil(igQueue(env, ts)); return; } // TikTok : publication manuelle par Sofiane (robot refusé par TikTok le 16/12)
     if (!env.SA_KEY) return;
     const jobs = [angel(env), igComments(env, event.scheduledTime || Date.now()).catch(() => null), champ(env, event.scheduledTime || Date.now()).catch(() => null)];
     if (new Date(event.scheduledTime || Date.now()).getUTCHours() === 17) jobs.push(remind(env), remindLove(env));
