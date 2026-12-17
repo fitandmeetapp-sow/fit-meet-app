@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diplôme Salle championne · Fit&amp;Meet</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<style>
+@page{size:A4 landscape;margin:0}
+*{box-sizing:border-box}
+html,body{margin:0;background:#1a1f27}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#F4F7FB;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bar{max-width:297mm;margin:16px auto;display:flex;gap:10px;flex-wrap:wrap;padding:0 16px}
+.bar input{flex:1;min-width:160px;min-height:46px;border-radius:12px;border:1.5px solid #1C3550;background:#030D19;color:#fff;padding:0 14px;font:inherit}
+.bar button{min-height:46px;padding:0 22px;border-radius:999px;border:0;background:#C4285F;color:#fff;font-weight:800;text-transform:uppercase;letter-spacing:.06em;cursor:pointer}
+.page{width:297mm;height:210mm;margin:0 auto 24px;background:#030D19;position:relative;overflow:hidden;
+  background-image:radial-gradient(60% 60% at 0% 0%,rgba(196,40,95,.4),transparent 60%),radial-gradient(60% 60% at 100% 100%,rgba(78,143,208,.35),transparent 60%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:14mm}
+.frame{position:absolute;inset:8mm;border:1.2mm solid #C4285F;border-radius:6mm;pointer-events:none}
+.frame::after{content:"";position:absolute;inset:2.5mm;border:.5mm solid #4E8FD0;border-radius:4mm}
+.logo{width:30mm;height:30mm;border-radius:50%}
+.kick{margin:6mm 0 0;font-size:13pt;font-weight:800;letter-spacing:.24em;text-transform:uppercase;color:#FF8FB5}
+h1{margin:3mm 0 0;font-size:44pt;font-weight:900;font-style:italic;text-transform:uppercase;line-height:1}
+h1 span{color:#C4285F}
+.name{margin:8mm 0 0;font-size:30pt;font-weight:900;text-transform:uppercase;letter-spacing:.02em}
+.city{margin:2mm 0 0;font-size:15pt;color:#C9D6E4}
+.txt{margin:7mm 0 0;font-size:13pt;color:#C9D6E4;max-width:200mm}
+.sig{margin-top:9mm;font-size:11pt;color:#8FA3BA}
+@media screen and (max-width:1150px){.page{transform:scale(calc(100vw / 305mm));transform-origin:top left;margin:0}.wrap{height:calc(210mm * 100vw / 305mm);overflow:hidden}}
+@media print{body{background:#030D19}.bar{display:none}.page{margin:0}}
+</style>
+</head>
+<body>
+<div class="bar"><input id="s" placeholder="Nom de la salle" maxlength="40"><input id="v" placeholder="Ville" maxlength="40"><input id="m" placeholder="Mois (ex : décembre 2026)" maxlength="30"><button type="button" onclick="window.print()">Imprimer</button></div>
+<div class="wrap"><div class="page"><div class="frame"></div>
+  <img class="logo" src="../icons/logo.jpg" alt="Logo Fit&amp;Meet">
+  <p class="kick">Championnat des défis Fit&amp;Meet</p>
+  <h1>Salle <span>championne</span></h1>
+  <p class="name" id="n">Nom de la salle</p>
+  <p class="city" id="c">Ville</p>
+  <p class="txt">1<sup>re</sup> salle de France au championnat des défis de <b id="mo">ce mois</b>. Bravo à tous les adhérents qui ont relevé les défis !</p>
+  <p class="sig">Sofiane, fondateur de Fit&amp;Meet</p>
+</div></div>
+<script>
+(function(){ var q; try{ q=new URLSearchParams(location.search); }catch(e){ q=null; }
+  var F=[["s","n","Nom de la salle","salle"],["v","c","Ville","ville"],["m","mo","ce mois","mois"]];
+  F.forEach(function(f){ var i=document.getElementById(f[0]), o=document.getElementById(f[1]);
+    if(q&&q.get(f[3])) i.value=q.get(f[3]).slice(0,40);
+    function set(){ o.textContent=i.value.trim()||f[2]; } i.addEventListener("input",set); set(); }); })();
+</script>
+</body>
+</html>

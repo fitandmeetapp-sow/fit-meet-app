@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Affiche Fit&amp;Meet</title>
+<meta name="theme-color" content="#030D19">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+html,body{margin:0;background:#1a1f27}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#F4F7FB;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bar{max-width:210mm;margin:16px auto;display:flex;gap:10px;flex-wrap:wrap;padding:0 16px}
+.bar input{flex:1;min-width:200px;min-height:46px;border-radius:12px;border:1.5px solid #1C3550;background:#030D19;color:#fff;padding:0 14px;font:inherit}
+.bar button{min-height:46px;padding:0 22px;border-radius:999px;border:0;background:#C4285F;color:#fff;font-weight:800;text-transform:uppercase;letter-spacing:.06em;cursor:pointer}
+.page{width:210mm;height:297mm;margin:0 auto 24px;position:relative;overflow:hidden;background:#030D19;
+  background-image:radial-gradient(80% 50% at 0% 0%,rgba(196,40,95,.45),transparent 60%),radial-gradient(80% 50% at 100% 100%,rgba(78,143,208,.4),transparent 60%);
+  display:flex;flex-direction:column;align-items:center;text-align:center;padding:20mm 16mm 14mm}
+.logo{width:46mm;height:46mm;border-radius:50%;box-shadow:0 10mm 24mm rgba(0,0,0,.5)}
+.kick{margin-top:9mm;font-size:13pt;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#FF8FB5}
+h1{margin:4mm 0 0;font-size:40pt;line-height:.98;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.01em}
+h1 span{color:#C4285F}
+.sub{margin:6mm 0 0;font-size:15pt;color:#C9D6E4;max-width:150mm;line-height:1.35}
+.qrbox{margin-top:9mm;background:#fff;border-radius:7mm;padding:6mm;width:72mm;height:72mm;box-shadow:0 0 0 2.5mm #C4285F}
+.qrbox img{width:100%;height:100%;display:block}
+.scan{margin-top:6mm;font-size:17pt;font-weight:900;text-transform:uppercase;letter-spacing:.08em}
+.pts{margin-top:auto;display:flex;gap:4mm;justify-content:center;flex-wrap:wrap}
+.pts span{border:1.5px solid #4E8FD0;color:#cfe3f7;border-radius:999px;padding:2mm 5mm;font-size:11pt;font-weight:700}
+.foot{margin-top:6mm;font-size:9.5pt;color:#8FA3BA}
+@media screen and (max-width:820px){.page{transform:scale(calc(100vw / 220mm));transform-origin:top left;margin:0}.wrap{height:calc(297mm * 100vw / 220mm);overflow:hidden}}
+@media print{body{background:#030D19}.bar{display:none}.page{margin:0}}
+</style>
+</head>
+<body>
+<div class="bar"><input id="salle" placeholder="Nom de votre salle (facultatif)" maxlength="40"><button type="button" onclick="window.print()">Imprimer</button></div>
+<div class="wrap"><div class="page">
+  <img class="logo" src="../icons/logo.jpg" alt="Logo Fit&amp;Meet">
+  <p class="kick" id="k">Adhérents de la salle</p>
+  <h1>Ta salle.<br>Tes codes.<br><span>Ta rencontre.</span></h1>
+  <p class="sub">L'application des adhérents vérifiés de salles de sport. L'amour d'abord, ou un partenaire d'entraînement.</p>
+  <div class="qrbox"><img src="qr-fitmeet.svg" alt="QR code vers Fit&amp;Meet"></div>
+  <p class="scan">Scanne-moi</p>
+  <div class="pts"><span>Membres vérifiés</span><span>18 ans et plus</span><span>Défis du mois</span></div>
+  <p class="foot">Fit&amp;Meet · When fitness meets romance</p>
+</div></div>
+<script>
+(function(){ var i=document.getElementById("salle"), k=document.getElementById("k");
+  function set(){ var v=i.value.trim(); k.textContent=v?("Adhérents de "+v):"Adhérents de la salle"; }
+  try{ var p=new URLSearchParams(location.search).get("salle"); if(p){ i.value=p.slice(0,40); } }catch(e){}
+  i.addEventListener("input",set); set(); })();
+</script>
+</body>
+</html>
