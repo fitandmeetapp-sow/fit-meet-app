@@ -88,12 +88,12 @@ async function build(tok, from, b) {
   if (!m || !(m.users || []).includes(from) || !(m.users || []).includes(to) || m.blockedBy) return null;
   if (type === "match") {
     if (!recent(m.created || m.ts)) return null;
-    return { to, title: "C'est un match ! 🎉", body: "Vous avez un nouveau match sur Fit&Meet. Ouvrez la discussion avant 7 jours.", tag: "match-" + pid(from, to), url: "./?tab=messages" };
+    return { to, title: "C'est un match ! 🎉", body: "Vous avez un nouveau match sur Fit&Meet. Ouvrez la discussion avant 7 jours.", tag: "match-" + pid(from, to), url: "./?chat=" + from };
   }
   if (type === "msg") {
     if (!m.last || m.last.from !== from || !recent(m.last.ts) || !m.opened) return null;
     const u = await getDoc(tok, `users/${from}`);
-    return { to, title: (u && u.prenom ? u.prenom : "Fit&Meet"), body: "Vous a envoyé un message 💬", tag: "msg-" + pid(from, to), url: "./?tab=messages" };
+    return { to, title: (u && u.prenom ? u.prenom : "Fit&Meet"), body: "Vous a envoyé un message 💬", tag: "msg-" + pid(from, to), url: "./?chat=" + from };
   }
   return null;
 }
