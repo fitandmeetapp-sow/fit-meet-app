@@ -35,7 +35,7 @@
 <p class="kicker">Comment ça marche</p><h2>Simple, sûr, sans abonnement</h2>
 <div class="steps">
 <div class="step"><b>Vérifiez votre adhésion</b><p>Une photo de votre contrat ou de votre carte, avec votre nom, prénom et date de naissance. Elle est effacée juste après la vérification.</p></div>
-<div class="step"><b>Choisissez ce que vous cherchez</b><p>L'amour, un partenaire d'entraînement, ou les deux. Vous ne voyez que les profils compatibles.</p></div>
+<div class="step"><b>Choisissez ce que vous cherchez</b><p>L'amour ou un partenaire d'entraînement. Vous changez quand vous voulez, et vous ne voyez que les profils qui cherchent la même chose.</p></div>
 <div class="step"><b>Likez, matchez</b><p>Quand vous vous plaisez tous les deux, c'est un match.</p></div>
 <div class="step"><b>Discutez</b><p>Messages, photos et vocaux. 3 crédits offerts à l'inscription, puis 1 crédit offert chaque mois.</p></div>
 </div></div></section>
@@ -47,7 +47,7 @@
 <div class="ft"><span class="st ok">Disponible</span><b>🔒 Membres vérifiés</b><p>Chaque membre prouve son adhésion à sa salle de sport, vérifiée par l'équipe Fit&amp;Meet.</p></div>
 <div class="ft"><span class="st ok">Disponible</span><b>🙈 Discrétion dans votre salle</b><p>Les membres de votre salle restent floutés : photo et prénom se dévoilent seulement quand vous discutez.</p></div>
 <div class="ft"><span class="st ok">Disponible</span><b>❤️ Rencontre amoureuse</b><p>Likez, matchez et rencontrez des célibataires qui vont, comme vous, en salle de fitness. Uniquement des adhérents vérifiés.</p></div>
-<div class="ft"><span class="st ok">Disponible</span><b>💪 Partenaire d'entraînement</b><p>Trouvez quelqu'un avec les mêmes objectifs pour ne plus vous entraîner seul.</p></div>
+<div class="ft"><span class="st ok">Disponible</span><b>💪 Partenaire d'entraînement</b><p>Trouvez quelqu'un avec les mêmes objectifs pour ne plus vous entraîner seul. Entre partenaires d'entraînement, la discussion est gratuite.</p></div>
 <div class="ft"><span class="st ok">Disponible</span><b>🔁 Liker en retour gratuitement</b><p>Quelqu'un vous a liké ? Likez en retour sans payer : c'est un match. Ensuite, il suffit que l'un de vous deux utilise 1 crédit pour ouvrir la discussion, pour les deux.</p></div>
 <div class="ft"><span class="st ok">Disponible</span><b>💬 Messages, photos et vocaux</b><p>Discutez sans limite une fois la discussion ouverte. Modifiez ou supprimez vos messages.</p></div>
 <div class="ft"><span class="st ok">Disponible</span><b>🏋️ Le fil de votre salle</b><p>Échangez et encouragez les autres membres de votre salle.</p></div>
@@ -83,7 +83,7 @@
 <div class="field"><span class="lb">Je suis</span><div class="chips">
 <label><input type="radio" name="sexe" value="F"> Une femme</label><label><input type="radio" name="sexe" value="H"> Un homme</label><label><input type="radio" name="sexe" value="X"> Autre</label></div></div>
 <div class="field"><span class="lb">Je cherche</span><div class="chips">
-<label><input type="radio" name="envie" value="amour"> L'amour</label><label><input type="radio" name="envie" value="sport"> Un partenaire d'entraînement</label><label><input type="radio" name="envie" value="both" checked> Les deux</label></div></div>
+<label><input type="radio" name="envie" value="amour" checked> L'amour</label><label><input type="radio" name="envie" value="sport"> Un partenaire d'entraînement</label></div></div>
 <label class="check"><input type="checkbox" name="consent" id="p-consent"><span>J'ai 18 ans ou plus et j'accepte que Fit&amp;Meet m'écrive au sujet du lancement. Je peux me désinscrire à tout moment. Voir la <a href="../confidentialite.html">politique de confidentialité</a>.</span></label>
 <button class="btn btn-rose" type="submit">Je me préinscris</button>
 <p class="msg" role="status"></p>
@@ -95,7 +95,7 @@
 <script src="fb.js"></script>
 <script>
 fmForm("pre", "preinscriptions", function (f, val) {
-  var d = {prenom: val(f, "prenom"), email: val(f, "email").toLowerCase(), ville: val(f, "ville"), salle: val(f, "salle"), envie: (f.querySelector("input[name=envie]:checked") || {}).value || "both", sexe: (f.querySelector("input[name=sexe]:checked") || {}).value || ""};
+  var d = {prenom: val(f, "prenom"), email: val(f, "email").toLowerCase(), ville: val(f, "ville"), salle: val(f, "salle"), envie: (f.querySelector("input[name=envie]:checked") || {}).value || "amour", sexe: (f.querySelector("input[name=sexe]:checked") || {}).value || ""};
   if (d.prenom.length < 2) return {error: "Indiquez votre prénom."};
   if (!fmEmailOk(d.email)) return {error: "Cet e-mail n'est pas valide."};
   if (!d.sexe) return {error: "Indiquez si vous êtes une femme, un homme ou autre."};
