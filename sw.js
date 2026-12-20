@@ -1,5 +1,5 @@
 // Fit&Meet : toujours charger la dernière version, garder une copie si pas de réseau.
-var CACHE = "fitmeet-v43";
+var CACHE = "fitmeet-v44";
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n !== CACHE && n !== "fm-deep"; }).map(function (n) { return caches.delete(n); })); }).then(function () { return self.clients.claim(); }));
@@ -17,10 +17,14 @@ self.addEventListener("fetch", function (e) {
 self.addEventListener("push", function (e) {
   var d = {};
   try { var j = e.data ? e.data.json() : {}; d = j.data || j; } catch (x) {}
-  e.waitUntil(self.registration.showNotification(d.title || "Fit&Meet", {
+  var badge = caches.open("fm-deep").then(function (c) {
+    return c.match("/__fm_badge").then(function (r) { return r ? r.text() : "0"; }).then(function (x) {
+      var n = (parseInt(x, 10) || 0) + 1; return c.put("/__fm_badge", new Response(String(n))).then(function () {
+        if (self.navigator && self.navigator.setAppBadge) return self.navigator.setAppBadge(n); }); }); }).catch(function () {});
+  e.waitUntil(badge.then(function () { return self.registration.showNotification(d.title || "Fit&Meet", {
     body: d.body || "", icon: "icons/icon-192.png", badge: "icons/icon-192.png",
     tag: d.tag || "fitmeet", renotify: true, data: { url: d.url || "./" }
-  }));
+  }); }));
 });
 self.addEventListener("notificationclick", function (e) {
   e.notification.close();
