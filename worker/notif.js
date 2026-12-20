@@ -166,6 +166,28 @@ async function query(tok, q) {
   for (const row of Array.isArray(rows) ? rows : []) { if (!row.document) continue; const f = {}; for (const k in row.document.fields || {}) f[k] = val(row.document.fields[k]); f._id = row.document.name.split("/").pop(); out.push(f); }
   return out;
 }
+// Alerte administrateur : nouvelles demandes à traiter (toutes les 2 minutes)
+async function adminWatch(env, now) {
+  const tok = await googleToken(env);
+  const st = await getDoc(tok, "robot/adminWatch");
+  const last = st && st.last ? st.last : now - 10 * 60e3;
+  const W = [["verifications", "inscription à vérifier", "inscriptions à vérifier", "verif", (x) => x.status === "pending"],
+    ["selfies", "selfie à vérifier", "selfies à vérifier", "selfies", (x) => x.status === "pending"],
+    ["reports", "signalement", "signalements", "reports", () => true],
+    ["preinscriptions", "préinscription", "préinscriptions", "pres", () => true],
+    ["departs", "départ", "départs", "deps", () => true],
+    ["interets", "vote « Bientôt »", "votes « Bientôt »", "soon", () => true]];
+  const parts = []; let first = "";
+  for (const [c, one, many, tab, ok] of W) {
+    const rows = await query(tok, { from: [{ collectionId: c }], where: { fieldFilter: { field: { fieldPath: "ts" }, op: "GREATER_THAN", value: { integerValue: String(last) } } }, limit: 50 });
+    const n = rows.filter((x) => x.ts <= now && ok(x)).length;
+    if (n) { parts.push(n + " " + (n > 1 ? many : one)); if (!first) first = tab; }
+  }
+  await fetch(FS + "/robot/adminWatch?updateMask.fieldPaths=last", { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { last: { integerValue: String(now) } } }) });
+  if (!parts.length) return { sent: 0 };
+  for (const ad of ADMINS) { const p = await getDoc(tok, "private/" + ad); if (p && (p.pushTokens || []).length) await sendTo(tok, ad, { title: "Fit&Meet : à traiter", body: "Nouveau : " + parts.join(", ") + ".", tag: "admin-" + first, url: "./?tab=admin&ad=" + first }, p.pushTokens); }
+  return { sent: 1, parts };
+}
 async function patchPriv(tok, uid, field, v) {
   await fetch(FS + `/private/${uid}?updateMask.fieldPaths=${field}`, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { [field]: { integerValue: String(v) } } }) });
 }
@@ -553,6 +575,7 @@ const ttTrim = (env) => (env.TIKTOK_KEY || env.TIKTOK_SECRET ? { ...env, TIKTOK_
 export default {
   async scheduled(event, env, ctx) {
     env = ttTrim(env);
+    if (event.cron === "*/2 * * * *") { if (env.SA_KEY) ctx.waitUntil(adminWatch(env, event.scheduledTime || Date.now()).catch(() => null)); return; }
     if (event.cron === "30 16,17 * * *") { const ts = event.scheduledTime || Date.now(); ctx.waitUntil(igQueue(env, ts)); return; } // TikTok : publication manuelle par Sofiane (robot refusé par TikTok le 16/12)
     if (!env.SA_KEY) return;
     const jobs = [angel(env), igComments(env, event.scheduledTime || Date.now()).catch(() => null), champ(env, event.scheduledTime || Date.now()).catch(() => null)];
