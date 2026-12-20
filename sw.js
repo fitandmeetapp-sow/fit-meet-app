@@ -1,8 +1,8 @@
 // Fit&Meet : toujours charger la dernière version, garder une copie si pas de réseau.
-var CACHE = "fitmeet-v42";
+var CACHE = "fitmeet-v43";
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
-  e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n !== CACHE; }).map(function (n) { return caches.delete(n); })); }).then(function () { return self.clients.claim(); }));
+  e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n !== CACHE && n !== "fm-deep"; }).map(function (n) { return caches.delete(n); })); }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET") return;
@@ -25,7 +25,8 @@ self.addEventListener("push", function (e) {
 self.addEventListener("notificationclick", function (e) {
   e.notification.close();
   var url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+  var keep = caches.open("fm-deep").then(function (c) { return c.put("/__fm_deep", new Response(url + "|" + Date.now())); }).catch(function () {});
+  e.waitUntil(keep.then(function () { return self.clients.matchAll({ type: "window", includeUncontrolled: true }); }).then(function (list) {
     for (var i = 0; i < list.length; i++) { var c = list[i]; if (c.url.indexOf(self.registration.scope) === 0 && "focus" in c) { try { c.postMessage({ fmUrl: url }); } catch (x) {} return c.focus(); } }
     return self.clients.openWindow(url);
   }));
