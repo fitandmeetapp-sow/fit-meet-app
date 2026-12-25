@@ -466,6 +466,7 @@ async function igComments(env, ts, dry, all) {
     const age = (now - Date.parse(c.timestamp)) / 60e3;
     if (age > 60 * 24 * 30 && !(dry && all)) continue;
     if (!dry && age < 20 + (hashN(c.id) % 41)) continue;
+    if (!/\p{L}{2,}/u.test(String(c.text || ""))) { if (!dry) done.push(c.id); out.push({ post: m.permalink, from: c.username, text: c.text, reply: "(pas de réponse : emoji, GIF ou image sans texte)" }); continue; }
     const onlyEmoji = /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Emoji_Component}\u200d\ufe0f\s!.]+$/u.test(String(c.text || "").trim()) && !/[0-9#*]/.test(String(c.text || ""));
     const EMO = ["❤️", "🙏🔥", "💪❤️", "😍🙏", "🔥🙌", "🙌❤️", "😊🔥", "💪🔥", "🥰", "❤️‍🔥", "🙏💪", "😍"];
     let a; try { a = onlyEmoji ? { cat: "simple", reply: EMO.filter((e) => !recent.slice(-6).includes(e))[hashN(c.id) % 6], unsure: false } : await aiReply(env, c, m.caption, recent); } catch (e) { out.push({ from: c.username, text: c.text, err: "IA indisponible, nouvel essai dans 1 h" }); continue; }
