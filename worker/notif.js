@@ -646,6 +646,8 @@ export default {
       const b = await req.json(), IG = "17841472021790334", G = "https://graph.facebook.com/v21.0/", tk = encodeURIComponent(env.IG_TOKEN);
       const post = async (path, params) => { const f = new URLSearchParams(params); f.set("access_token", env.IG_TOKEN); const r = await fetch(G + path, { method: "POST", body: f }); return r.json(); };
       if (b.action === "create") { const pr = { caption: String(b.caption || "").slice(0, 2200) }; if (b.type === "REELS") { pr.media_type = "REELS"; pr.video_url = b.url; pr.share_to_feed = "true"; if (b.cover) pr.cover_url = b.cover; } else pr.image_url = b.url; return json(await post(IG + "/media", pr), 200, h); }
+      if (b.action === "comments") { const r = await fetch(G + IG + "/media?limit=25&fields=permalink,comments.limit(50){id,text,username,timestamp,replies{id,username,text,timestamp}}&access_token=" + tk); return json(await r.json(), 200, h); }
+      if (b.action === "delete") { const r = await fetch(G + encodeURIComponent(b.id) + "?access_token=" + tk, { method: "DELETE" }); return json(await r.json(), 200, h); }
       if (b.action === "status") { const r = await fetch(G + encodeURIComponent(b.id) + "?fields=status_code,status&access_token=" + tk); return json(await r.json(), 200, h); }
       if (b.action === "publish") { const j = await post(IG + "/media_publish", { creation_id: b.id }); if (j.id) { const r = await fetch(G + j.id + "?fields=permalink&access_token=" + tk); j.link = (await r.json()).permalink; } return json(j, 200, h); }
       return json({ error: "action" }, 400, h);
