@@ -28,7 +28,7 @@ section{padding-block:56px}
 .card b{font-size:18px}
 .card p{margin:0;color:#C3D0DE}
 .dot{width:12px;height:12px;border-radius:50%}
-.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:22px}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:16px;margin-top:22px}
 .step{background:var(--deep);border:1px solid var(--line);border-radius:20px;padding:20px}
 .step::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--rose);font-weight:900;margin-bottom:10px}
 .formbox{background:var(--deep);border:1px solid var(--line);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:14px;max-width:560px}
