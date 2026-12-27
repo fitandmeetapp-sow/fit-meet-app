@@ -198,6 +198,7 @@ textarea.input{min-height:110px;resize:none}
 .avgrid .pr.free{background:var(--ok);color:#03130c}
 .affbox{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
 .card .info{position:absolute;left:0;right:0;bottom:0;padding:18px;display:flex;flex-direction:column;gap:8px}
+.card .tag-ok{background:#0A3B2C;color:#6BE8B5}
 .card .nm{font-size:30px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.01em;line-height:1}
 .card .nm span{font-weight:500;font-style:normal}
 .card .stamp{position:absolute;top:26px;padding:6px 14px;border:3px solid;border-radius:10px;font-weight:900;font-size:24px;letter-spacing:.08em;text-transform:uppercase;opacity:0}
@@ -224,7 +225,7 @@ textarea.input{min-height:110px;resize:none}
 .conv{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding-block:12px;border-bottom:1px solid var(--line)}
 .conv .ava{width:54px;height:54px}
 .conv .txt{flex:1;min-width:0}
-.conv .last{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv .last{display:block;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat{flex:1;display:flex;flex-direction:column;gap:8px;padding-block:14px}
 .msg{max-width:78%;padding:10px 14px;border-radius:18px;font-size:15px;word-wrap:break-word}
 .msg.me{align-self:flex-end;background:var(--rose);color:#fff;border-bottom-right-radius:6px}
@@ -964,7 +965,7 @@ function champList(mk){ var c=(C.champ||{})[mk];
   if(c&&c.L.length) return c.L.map(function(x){ var g=legacyGym(x[0]), o=gymOf(g); return {gym:g, name:o.name||x[1], city:o.city||x[2], s:x[3], u:x[4]}; });
   if(!demoOn()) return [];
   var L=DEMO_CH.map(function(x){ return {gym:x[0], name:x[1], city:x[2], s:x[3], u:x[4]}; });
-  if(mk===monthKey()) L.push({gym:S.gym, name:gymOf(S.gym).name, city:gymOf(S.gym).city, s:Math.max(150,dSt().p), u:6});
+  if(mk===monthKey()) L.push({gym:S.gym, name:gymOf(S.gym).name, city:gymOf(S.gym).city, s:Math.max(150,dSt().p), u:Math.max(3,PEOPLE.filter(function(p){ return p.gym===S.gym && S.blocked.indexOf(p.id)<0 && S.reported.indexOf(p.id)<0; }).length+1)});
   return L.sort(function(a,b){ return b.s-a.s; }); }
 function champWin(){ var pm=prevMk(), c=(C.champ||{})[pm], L=champList(pm); if(c&&!c.fin) return ""; return L.length?L[0].gym:""; }
 function champTag(gym){ var w=champWin(); return w&&gym&&legacyGym(gym)===w?'<span class="tag tag-rose" style="gap:6px">'+I.medal.replace('<svg','<svg width="12" height="12"')+' Salle championne de '+MOIS[new Date(prevMk()+"-15").getMonth()]+'</span>':''; }
@@ -1752,7 +1753,7 @@ function vMessages(){
   ms=ms.filter(function(id){ return !expired(id); });
   h+=ms.map(function(id){ var p=person(id), open=S.opened.indexOf(id)>-1, c=S.chats[id]||[], last=c.length?c[c.length-1]:null;
     if(p.real){ var cm=C.matches[id]; last=cm&&cm.last?{t:(cm.last.from===me()?"Vous : ":"")+cm.last.t}:null; }
-    return '<button class="conv" data-a="'+(open?'chat':'openAsk')+'" data-v="'+id+'"><span class="ava">'+pImg(p)+'</span><span class="txt"><b>'+esc(pName(p))+'</b> <span class="muted small">· '+esc(gymOf(p.gym).city)+'</span><br><span class="last">'+(open?(last?esc(last.t):'Dites bonjour'):'Nouveau match · ouvrir : '+(freePair(p)?'gratuit':'1 crédit')+' · expire dans '+daysLeft(id)+' j')+'</span></span>'+(open?'':'<span class="tag tag-rose">Nouveau</span>')+'</button>';
+    return '<button class="conv" data-a="'+(open?'chat':'openAsk')+'" data-v="'+id+'"><span class="ava">'+pImg(p)+'</span><span class="txt"><b>'+esc(pName(p))+'</b> <span class="muted small">· '+esc(gymOf(p.gym).city)+'</span><br><span class="last">'+(open?(last?esc(last.t):'Dites bonjour'):(freePair(p)?'Gratuit':'1 crédit')+' · expire dans '+daysLeft(id)+' j')+'</span></span>'+(open?'':'<span class="tag tag-rose">Nouveau</span>')+'</button>';
   }).join("");
   return h+'</div>';
 }
